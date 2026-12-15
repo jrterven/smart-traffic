@@ -1,0 +1,269 @@
+import { AVENUE_END, CROSS_END } from '../sim/network.ts'
+import type { Axis, Junction } from '../sim/network.ts'
+import type { TrafficSimulation } from '../sim/simulation.ts'
+import { light } from '../sim/signals.ts'
+import { drawHeadlights, drawVehicle } from './vehicles.ts'
+import { box, glow, terrain } from './terrain.ts'
+import type { Lighting, Context, Images } from './terrain.ts'
+
+export async function loadImages(): Promise<Images> {
+  async function load(file: string) {
+    const image = new Image()
+    image.src = './terrain/' + file + '.webp'
+    await image.decode()
+    return image
+  }
+  const [blocks, trees, neighborhood] = await Promise.all([load('blocks'), load('trees'), load('neighborhood')])
+  return {blocks, trees, neighborhood}
+}
+
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
+const colors = { green: '#10ff91', yellow: '#ffbf13', red: '#ff3029' }
+const lenses = ['red', 'yellow', 'green'] as const
+
+function signalHead(c: Context, x: number, y: number, state: keyof typeof colors,
+  size: number, vertical: boolean) {
+  c.save()
+  c.translate(x, y)
+  if (vertical) c.rotate(Math.PI / 2)
+  c.scale(size, size)
+  const lit = (lenses.indexOf(state) - 1) * 11.7
+  glow(c, lit, 0, 26, colors[state], 0.36)
+  box(c, -20, -7, 41, 18, 5.6, '#06060966')
+  box(c, -20, -8.5, 40, 17, 5.2, '#030509')
+  box(c, -19.4, -8, 38.8, 16, 4.7, '#5b6164')
+  box(c, -18.7, -7.25, 37.4, 14.5, 4.1, '#0b0d11')
+  for (const [i, lens] of lenses.entries()) {
+    const k = (i - 1) * 11.7
+    box(c, k - 5, -5, 10, 10, 5, '#030507')
+    if (state === lens) {
+      glow(c, k, 0, 12, colors[state], 0.96)
+      box(c, k - 4.48, -4.48, 8.96, 8.96, 5, colors[state])
+      box(c, k - 2.82, -3.41, 5.64, 3.81, 3, '#ffffff50')
+    } else {
+      box(c, k - 4.12, -4.12, 8.24, 8.24, 4.2, '#2a3034')
+      box(c, k - 2.71, -3.14, 5.42, 1.6, 1, '#ffffff13')
+    }
+  }
+  c.restore()
+}
+
+export class View {
+  canvas: HTMLCanvasElement
+  sim: TrafficSimulation
+  images: Images
+  private c: Context
+  private base!: HTMLCanvasElement
+  private mode: Lighting = 'day'
+  private ratio = 1
+  private rotation = false
+  private w = 0
+  private h = 0
+  private fit = 1
+  private scale = 1
+  private x = 0
+  private y = 0
+  private hover = -1
+  private pointers = new Map<number, {x: number, y: number}>()
+  private dragged = false
+  private dragLength = 0
+  selected = -1
+  layers = { signals: true, names: false, queues: false }
+  select: (n: number) => void = () => {}
+  changed: (scale: number, rotate: boolean) => void = () => {}
+
+  constructor(canvas: HTMLCanvasElement, sim: TrafficSimulation, images: Images) {
+    this.canvas = canvas
+    this.c = canvas.getContext('2d', {alpha: false})!
+    this.sim = sim
+    this.images = images
+    this.resize()
+    this.setLighting('day')
+    this.listen()
+    new ResizeObserver(() => this.resize()).observe(canvas)
+  }
+
+  setLighting(mode: Lighting) {
+    this.mode = mode
+    this.base = terrain(this.sim.network, this.images, mode, innerWidth < 720 ? 7 : 11)
+  }
+
+  change(sim: TrafficSimulation) {
+    this.sim = sim
+    this.hover = -1
+    this.select(-1)
+    this.resize()
+    this.setLighting(this.mode)
+    this.home()
+  }
+
+  private resize() {
+    const zoom = this.scale / this.fit
+    this.ratio = Math.min(devicePixelRatio || 1, 2)
+    this.w = this.canvas.clientWidth
+    this.h = this.canvas.clientHeight
+    if (this.w === 0 || this.h === 0) return
+    this.canvas.width = this.w * this.ratio
+    this.canvas.height = this.h * this.ratio
+    this.rotation = this.w < this.h * 0.86
+    const length = this.rotation ? this.h : this.w
+    const breadth = this.rotation ? this.w : this.h
+    this.fit = Math.max(length / (4 * this.sim.network.scenario.spacing + (this.rotation ? 28 : 0)),
+      breadth / (CROSS_END * 2))
+    this.scale = zoom * this.fit
+    this.constrain()
+  }
+
+  private constrain() {
+    const w = this.rotation ? this.h : this.w
+    const h = this.rotation ? this.w : this.h
+    this.scale = clamp(this.scale, Math.max(w / (AVENUE_END * 2), h / (CROSS_END * 2)), this.fit * 5)
+    const dx = Math.max(0, AVENUE_END - w / (2 * this.scale))
+    const dy = Math.max(0, CROSS_END - h / (2 * this.scale))
+    this.x = clamp(this.x, -dx, dx)
+    this.y = clamp(this.y, -dy, dy)
+    this.changed(this.scale, this.rotation)
+  }
+
+  home() {
+    this.scale = this.fit
+    this.x = this.y = 0
+    this.constrain()
+  }
+
+  private local(x: number, y: number) {
+    const dx = (x - this.w / 2) / this.scale, dy = (y - this.h / 2) / this.scale
+    return this.rotation ? { x: this.x + dy, y: this.y - dx } : { x: this.x + dx, y: this.y + dy }
+  }
+
+  zoom(factor: number, x = this.w / 2, y = this.h / 2) {
+    const before = this.local(x, y)
+    this.scale *= factor
+    this.constrain()
+    const after = this.local(x, y)
+    this.x += before.x - after.x
+    this.y += before.y - after.y
+    this.constrain()
+  }
+
+  private pick(x: number, y: number) {
+    const p = this.local(x, y)
+    const net = this.sim.network
+    if (Math.abs(p.y) > net.halfMain + 10) return -1
+    return net.junctions.find(j => Math.abs(p.x - j.x) <= net.halfCross + 10)?.id ?? -1
+  }
+
+  private listen() {
+    const canvas = this.canvas
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault()
+      this.zoom(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0025), e.offsetX, e.offsetY)
+    }, {passive: false})
+    canvas.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return
+      canvas.setPointerCapture(e.pointerId)
+      this.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY })
+      this.dragged = this.pointers.size > 1
+      this.dragLength = 0
+    })
+    canvas.addEventListener('pointermove', e => {
+      const prev = this.pointers.get(e.pointerId)
+      const x = e.offsetX, y = e.offsetY
+      if (!prev) {
+        this.hover = this.pick(x, y)
+        canvas.style.cursor = this.hover >= 0 ? 'pointer' : 'grab'
+        return
+      }
+      const dx = x - prev.x, dy = y - prev.y
+      this.dragLength += Math.hypot(dx, dy)
+      this.dragged ||= this.dragLength > 5
+      if (!this.dragged) return
+      this.hover = -1
+      canvas.style.cursor = 'grabbing'
+      const other = [...this.pointers.values()].find(p => p !== prev)
+      if (other) {
+        const distance = Math.max(1, Math.hypot(prev.x - other.x, prev.y - other.y))
+        this.zoom(Math.hypot(x - other.x, y - other.y) / distance, (x + other.x) / 2, (y + other.y) / 2)
+      } else {
+        this.x -= (this.rotation ? dy : dx) / this.scale
+        this.y -= (this.rotation ? -dx : dy) / this.scale
+        this.constrain()
+      }
+      this.pointers.set(e.pointerId, {x, y})
+    })
+    canvas.addEventListener('pointerup', e => {
+      if (!this.dragged) this.select(this.pick(e.offsetX, e.offsetY))
+      this.pointers.delete(e.pointerId)
+      canvas.style.cursor = 'grab'
+    })
+    canvas.addEventListener('pointercancel', e => this.pointers.delete(e.pointerId))
+    canvas.addEventListener('pointerleave', () => { this.hover = -1 })
+  }
+
+  private intersection(j: Junction) {
+    const { halfMain: m, halfCross: r } = this.sim.network
+    const c = this.c
+    const s = this.scale
+    const area = Math.min(this.w, this.h)
+    const size = clamp(s * 0.24, area < 520 ? 0.76 : 0.94, 1.48)
+    const u = this.rotation ? this.w / 2 + this.y * s : this.w / 2 + (j.x - this.x) * s
+    const v = this.rotation ? this.h / 2 + (j.x - this.x) * s : this.h / 2 - this.y * s
+    const signal = this.sim.signals[j.id]
+    const offsetX = Math.max((r + 5) * s, size * 29)
+    const offsetY = Math.max((m + 5) * s, size * 29)
+    const head = (x: number, y: number, axis: Axis) => {
+      signalHead(c, u + (this.rotation ? -y : x), v + (this.rotation ? x : y), light(signal, axis),
+        size, (axis === 'cross') !== this.rotation)
+    }
+    if (this.layers.signals) {
+      for (const dir of [-1, 1]) {
+        head(-dir * offsetX, dir * (m + 0.7) * s, 'avenue')
+        if ((dir > 0 ? j.north : j.south) && (!j.oneWay || j.oneWay === dir)) {
+          head(-dir * (r + 0.7) * s, -dir * offsetY, 'cross')
+        }
+      }
+    }
+    const active = j.id === this.selected || j.id === this.hover
+    if (active || this.layers.names) {
+      const x = this.rotation ? u + offsetY + 26 : u
+      const y = this.rotation ? v : v - offsetY - 26
+      box(c, x - 19, y - 12, 38, 24, 7, active ? '#64efbf' : '#0e1319ed')
+      c.fillStyle = active ? '#111719' : '#fff'
+      c.textAlign = 'center'
+      c.font = '600 12px Inter Variable,sans-serif'
+      c.fillText('J' + (j.id + 1), x, y + 4)
+    }
+  }
+
+  draw(fraction: number) {
+    const c = this.c
+    c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
+    c.save()
+    c.translate(this.w / 2, this.h / 2)
+    if (this.rotation) c.rotate(Math.PI / 2)
+    c.scale(this.scale, this.scale)
+    c.translate(-this.x, -this.y)
+    c.drawImage(this.base, -AVENUE_END, -CROSS_END, AVENUE_END * 2, CROSS_END * 2)
+    const dark = this.mode !== 'day', blink = this.sim.time % 0.8 < 0.4
+    if (dark) {
+      c.globalCompositeOperation = 'lighter'
+      for (const v of this.sim.vehicles) drawHeadlights(c, v, fraction)
+      c.globalCompositeOperation = 'source-over'
+    }
+    for (const v of this.sim.vehicles) {
+      if (this.layers.queues && v.speed < 0.5) {
+        const w = v.length + 0.9
+        const x = v.lane.axis === 'avenue' ? v.position * v.lane.dir : v.lane.lateral
+        const y = v.lane.axis === 'avenue' ? v.lane.lateral : v.position * v.lane.dir
+        c.save()
+        c.translate(x, y)
+        if (v.lane.axis === 'cross') c.rotate(Math.PI / 2)
+        box(c, -w / 2, -1.56, w, 3.12, 0.58, '#ff9b12ea')
+        c.restore()
+      }
+      drawVehicle(c, v, fraction, dark, blink)
+    }
+    c.restore()
+    for (const j of this.sim.network.junctions) this.intersection(j)
+  }
+}

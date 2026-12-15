@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#15171a">
+    <meta name="description" content="Run an interactive traffic simulation across four intersections. Change traffic, vehicle behavior and signal control, or plug in your own algorithm.">
+    <link rel="icon" href="./mark.svg">
+    <link rel="stylesheet" href="/src/style.css">
+    <title>Smart Traffic — Intersection Simulator</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="./mark.svg" alt="" width="35" height="35"><h1>Smart Traffic</h1></div>
+      <span class="bar"></span>
+      <div class="menu-anchor">
+        <button id="scenario" data-menu="roads" aria-expanded="false"><i data-icon="Map"></i><span>Central Avenue</span><i data-icon="ChevronDown"></i></button>
+        <div class="popover" id="roads" hidden></div>
+      </div>
+      <div class="time"><span id="status">Running</span><span class="bar"></span><i data-icon="Timer"></i><time>00:00:00</time></div>
+      <span class="bar desktop"></span>
+      <nav>
+        <a aria-label="GitHub repository" title="GitHub repository" class="icon-button desktop" href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .6A11.7 11.7 0 0 0 8.3 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.2-3.2 0 0 1-.4 3.2 1.2a11.3 11.3 0 0 1 5.9 0C17 4.8 18 5.2 18 5.2c.7 1.7.3 2.9.2 3.2.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>
+        </a>
+        <button class="icon-button desktop" aria-label="Simulator help" title="Simulator help (?)" id="help"><i data-icon="CircleQuestionMark"></i></button>
+        <button class="icon-button" aria-label="Toggle controls" title="Toggle controls (C)" id="toggle"><i data-icon="PanelRight"></i></button>
+      </nav>
+    </header>
+    <main>
+      <section id="stage" aria-label="Interactive traffic map">
+        <canvas aria-label="Top-down view of four signalized intersections. Select a junction with keys 1 to 4."></canvas>
+        <div id="loading"><img src="./mark.svg" width="38" height="38" alt="">Loading avenue…</div>
+        <button class="hud metrics" id="stats" title="View metrics and export data">
+          <span><span class="caption"><i data-icon="Car"></i>Vehicles</span><b id="active">0</b></span>
+          <span><span class="caption"><i data-icon="Gauge"></i>Avg. speed</span><b id="speed">0</b> <small>km/h</small></span>
+          <span><span class="caption"><i data-icon="Clock3"></i>Avg. wait</span><b id="wait">0</b> <small>s</small></span>
+        </button>
+        <div class="map-tools">
+          <div class="menu-anchor">
+            <button data-menu="layers" class="hud icon-button" aria-label="Map layers" title="Map layers" aria-expanded="false"><i data-icon="Layers"></i></button>
+            <div id="layers" class="popover" hidden>
+              <strong>Map layers</strong>
+              <label>Traffic lights<input type="checkbox" id="signals" checked></label>
+              <label>Junction IDs<input type="checkbox" id="names"></label>
+              <label>Highlight queues<input type="checkbox" id="queues"></label>
+            </div>
+          </div>
+          <button class="hud icon-button" aria-label="Expand map" title="Expand map (F)" id="expand"><i data-icon="Maximize"></i></button>
+        </div>
+        <div class="hud" id="inspect" hidden>
+          <div><strong>Junction <span id="junction">1</span></strong><button id="dismiss" class="icon-button" aria-label="Close junction"><i data-icon="X"></i></button></div>
+          <div id="avenue-info"></div><div id="cross-info"></div>
+          <small id="phase"></small>
+        </div>
+        <div class="compass">
+          <div class="north">N<svg width="23" height="22" viewBox="0 0 22 22"><path fill="#fff" d="M11 1 2 21l9-5 9 5Z"/><path fill="#acaeb2" d="M11 1v15l9 5Z"/></svg></div>
+          <span id="scale">20 m</span>
+        </div>
+        <div class="hud playback">
+          <button class="icon-button" aria-label="Restart simulation" title="Restart simulation (R)" id="restart"><i data-icon="RotateCcw"></i></button>
+          <button class="icon-button" aria-label="Pause simulation" title="Pause (Space)" id="run"><i data-icon="Pause"></i></button>
+          <button class="icon-button" aria-label="Step one second" title="Step one second (.)" id="step"><i data-icon="StepForward"></i></button>
+          <span class="bar"></span>
+          <div class="rates" aria-label="Simulation speed">
+            <button data-rate="0.5">0.5×</button><button data-rate="1" aria-pressed="true">1×</button><button data-rate="2">2×</button><button data-rate="5">5×</button>
+          </div>
+        </div>
+        <div class="zoom">
+          <div class="hud">
+            <button id="zoom-in" aria-label="Zoom in" title="Zoom in (+)" class="icon-button"><i data-icon="Plus"></i></button>
+            <button id="zoom-out" aria-label="Zoom out" title="Zoom out (-)" class="icon-button"><i data-icon="Minus"></i></button>
+          </div>
+          <button id="center" aria-label="Recenter" title="Recenter (0)" class="hud icon-button"><i data-icon="LocateFixed"></i></button>
+        </div>
+      </section>
+      <button id="scrim" aria-label="Close controls"></button>
+      <aside>
+        <div class="panel-title">
+          <h2>Controls</h2>
+          <button id="reset" title="Restore defaults"><i data-icon="RotateCcw"></i> Reset</button>
+          <button id="close-controls" class="icon-button" aria-label="Close controls"><i data-icon="X"></i></button>
+        </div>
+        <section>
+          <h3><i data-icon="CarFront"></i>Traffic</h3>
+          <div data-slider="density"></div>
+          <div data-slider="speedLimit"></div>
+          <button class="field" id="vehicles"><i data-icon="SlidersHorizontal"></i>Vehicle settings<i data-icon="ChevronRight"></i></button>
+        </section>
+        <section>
+          <h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01" stroke-width="3"/><path d="m3 5 2 2M3 10l2 2M3 15l2 2M21 5l-2 2m2 3-2 2m2 3-2 2"/></svg>Signal control</h3>
+          <div class="menu-anchor">
+            <button class="field" id="algorithm" data-menu="policies" aria-expanded="false"><i data-icon="Timer"></i><span>Fixed time</span><i data-icon="ChevronDown"></i></button>
+            <div class="popover" id="policies" hidden></div>
+          </div>
+          <div id="custom-info" hidden></div>
+          <div data-slider="avenueGreen"></div>
+          <div data-slider="crossGreen"></div>
+          <div data-slider="yellow"></div>
+        </section>
+        <section>
+          <h3><i data-icon="Sun"></i>Time of day</h3>
+          <div class="period">
+            <button data-mode="day" aria-pressed="true"><i data-icon="Sun"></i>Day</button>
+            <button data-mode="sunset"><i data-icon="Sunset"></i>Dusk</button>
+            <button data-mode="night"><i data-icon="Moon"></i>Night</button>
+          </div>
+        </section>
+        <div class="footer">
+          <a href="https://github.com/jrterven/smart-traffic/blob/main/docs/controllers.md" target="_blank" rel="noopener"><i data-icon="CodeXml"></i>Controller API<i data-icon="ArrowUpRight"></i></a>
+        </div>
+      </aside>
+    </main>
+    <dialog id="settings">
+      <div class="dialog-title"><h2>Vehicle settings</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
+      <p>Fleet and route changes apply to new arrivals. Restart to repopulate the entire avenue.</p>
+      <div data-slider="heavy"></div>
+      <div data-slider="turns"></div>
+      <div data-slider="variation"></div>
+      <div data-slider="headway"></div>
+      <div data-slider="sideDemand"></div>
+      <label class="seed">Random seed<input type="number" value="42" min="0" max="2147483647" step="1"></label>
+      <div class="dialog-buttons"><button id="populate" class="action">Restart with settings</button><button class="action primary" id="apply">Done</button></div>
+    </dialog>
+    <dialog id="guide">
+      <div class="dialog-title"><h2>Using Smart Traffic</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
+      <p>Choose an avenue in the top bar. Select any intersection to inspect its signals and queues. Drag to pan and scroll or pinch to zoom.</p>
+      <p>Choose a signal controller, then restart for a repeatable run. Open the metrics in the map to compare results or download a CSV.</p>
+      <div class="shortcuts">
+        <div>Play or pause <kbd>Space</kbd></div><div>Step one second <kbd>.</kbd></div>
+        <div>Restart scenario <kbd>R</kbd></div><div>Inspect junction <kbd>1 – 4</kbd></div>
+        <div>Recenter <kbd>0</kbd></div><div>Expand map <kbd>F</kbd></div>
+        <div>Toggle controls <kbd>C</kbd></div><div>Close <kbd>Esc</kbd></div>
+      </div>
+      <a href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">View the project on GitHub <i data-icon="ArrowUpRight"></i></a>
+    </dialog>
+    <dialog id="analytics">
+      <div class="dialog-title"><h2>Traffic metrics</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
+      <p id="summary"></p>
+      <div id="report"></div>
+      <p>Speed and accumulated wait are averages over vehicles currently in the network. Stopped vehicles travel below 0.5 m/s.</p>
+      <div class="dialog-buttons"><button id="download" class="action primary"><i data-icon="Download"></i>Export CSV</button></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
