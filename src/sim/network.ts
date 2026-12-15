@@ -1,3 +1,6 @@
+import { siteIds, sites, streetPath } from './queretaro.ts'
+import type { Path, Pose, Site, SiteId, Street } from './queretaro.ts'
+
 // Distances are metres. Positive x points right, positive y points down.
 // Lane coordinates always increase in the direction of travel.
 export const WIDTH = 3.45
@@ -6,7 +9,6 @@ export const CROSS_END = 125
 export const LINE = 4.1
 export type Axis = 'avenue' | 'cross'
 export type Direction = 1 | -1
-type Street = 'four-way' | 'north-arm' | 'south-arm' | 'northbound' | 'southbound'
 
 export interface Scenario {
   name: string
@@ -14,13 +16,14 @@ export interface Scenario {
   lanes: number
   median: number
   spacing: number
-  sides: [Street, Street, Street, Street]
+  sides: Street[]
   crossLanes: number
   limit: number
   tiles: number[]
+  site?: Site
 }
 
-export const scenarios = {
+export const corridors = {
   central: {
     name: 'Central Avenue', description: 'Six lanes · Four-way intersections',
     lanes: 3, median: 2.4, spacing: 64, crossLanes: 2, limit: 50,
@@ -47,7 +50,20 @@ export const scenarios = {
   },
 } as const satisfies Record<string, Scenario>
 
-export type ScenarioId = keyof typeof scenarios
+function siteScenario(site: Site): Scenario {
+  const {avenue, cross} = site
+  return {
+    name: avenue.name + ' × ' + cross.name,
+    description: site.district,
+    lanes: avenue.lanes, crossLanes: cross.lanes, median: avenue.median,
+    limit: site.limit, spacing: 0, sides: [site.layout], tiles: [], site,
+  }
+}
+export type ScenarioId = keyof typeof corridors | SiteId
+export const scenarios: Record<ScenarioId, Scenario> = {
+  ...corridors,
+  ...Object.fromEntries(siteIds.map(id => [id, siteScenario(sites[id])])) as Record<SiteId, Scenario>,
+}
 export interface Junction {
   id: number
   x: number
@@ -79,6 +95,7 @@ export interface Lane {
   stops: Stop[]
   end: number
   street?: number
+  path?: Path
 }
 export interface Network {
   scenario: Scenario
@@ -86,24 +103,39 @@ export interface Network {
   lanes: Lane[]
   halfMain: number
   halfCross: number
+  setbacks: Record<Axis, number>
+  paths?: Record<Axis, Path>
 }
 
 const directions = [1, -1] as const
 
 export function network(id: ScenarioId): Network {
   const scenario: Scenario = scenarios[id]
-  const { lanes: count, crossLanes, median, spacing, sides } = scenario
+  const { lanes: count, crossLanes, median, spacing, sides, site } = scenario
+  const paths = site ? { avenue: streetPath(site.avenue.line), cross: streetPath(site.cross.line) } : undefined
+  const crossMedian = site?.cross.median ?? 0
+  const singleDirection = site && (site.layout === 'northbound' || site.layout === 'southbound')
   const halfMain = WIDTH * count + median / 2 + 0.35
-  const halfCross = WIDTH * crossLanes + 0.35
+  const halfCross = WIDTH * crossLanes / (singleDirection ? 2 : 1) + crossMedian / 2 + 0.35
+  // Reserve the entire intersection of two strips, including the acute corners.
+  // A perpendicular crossing reduces to the other street's half width plus LINE.
+  const angle = paths ? paths.cross(0, 0).angle - paths.avenue(0, 0).angle : Math.PI / 2
+  const skew = paths ? Math.abs(Math.cos(angle)) : 0
+  const span = Math.abs(Math.sin(angle))
+  const setbacks = {
+    avenue: (halfCross + halfMain * skew) / span + LINE,
+    cross: (halfMain + halfCross * skew) / span + LINE,
+  }
   const junctions: Junction[] = sides.map((side, i) => ({
-    id: i, x: (i - 1.5) * spacing,
+    id: i, x: (i - (sides.length - 1) / 2) * spacing,
     north: side !== 'south-arm', south: side !== 'north-arm',
     oneWay: side === 'northbound' ? -1 : side === 'southbound' ? 1 : 0,
   }))
   const lanes: Lane[] = []
   const main = new Map<number, Lane>()
   const addLane = (options: Omit<Lane, 'id' | 'stops'>) => {
-    const lane: Lane = { ...options, id: lanes.length, stops: [] }
+    const lane: Lane = { ...options, path: paths?.[options.axis], id: lanes.length, stops: [] }
+    if (site) lane.end = 115
     lanes.push(lane)
     return lane
   }
@@ -114,8 +146,8 @@ export function network(id: ScenarioId): Network {
         lateral: dir * (median / 2 + WIDTH * (index + 0.5)), source: true })
       for (const j of dir === 1 ? junctions : [...junctions].reverse()) {
         const center = dir * j.x
-        lane.stops.push({ id: j.id, at: center - halfCross - LINE,
-          exit: center + halfCross + LINE, mustTurn: false })
+        lane.stops.push({ id: j.id, at: center - setbacks.avenue,
+          exit: center + setbacks.avenue, mustTurn: false })
       }
       if (index === count - 1) main.set(dir, lane)
     }
@@ -125,34 +157,59 @@ export function network(id: ScenarioId): Network {
     for (const dir of directions) {
       if (j.oneWay && dir !== j.oneWay) continue
       const source = dir === 1 ? j.north : j.south
-      const destination = dir === 1 ? j.south : j.north
-      const size = j.oneWay ? crossLanes * 2 : crossLanes
+      const destination = dir === 1 ? j.south : j.north && !site?.northEntryOnly
+      const size = j.oneWay && !site ? crossLanes * 2 : crossLanes
       for (let index = 0; index < size; index++) {
-        const offset = (index + 0.5 - (j.oneWay ? crossLanes : 0)) * WIDTH
+        const offset = (index + 0.5 - (j.oneWay ? size / 2 : 0)) * WIDTH + crossMedian / 2
         const cross = addLane({ axis: 'cross', dir, index, street: j.id, source,
           lateral: j.x - dir * offset, end: CROSS_END })
         if (source) {
-          const stop: Stop = { id: j.id, at: -halfMain - LINE, exit: halfMain + LINE, mustTurn: !destination }
-          if (index === size - 1) stop.turn = connect(cross, main.get(-dir)!)
+          const stop: Stop = { id: j.id, at: -setbacks.cross, exit: setbacks.cross, mustTurn: !destination }
+          if (index === size - 1) stop.turn = connect(cross, main.get(-dir)!, setbacks)
           cross.stops.push(stop)
         }
         if (destination && index === size - 1) {
           const avenue = main.get(dir)!
-          avenue.stops.find(s => s.id === j.id)!.turn = connect(avenue, cross)
+          avenue.stops.find(s => s.id === j.id)!.turn = connect(avenue, cross, setbacks)
         }
       }
     }
   }
-  return { scenario, junctions, lanes, halfMain, halfCross }
+  return { scenario, junctions, lanes, halfMain, halfCross, paths, setbacks }
 }
 
-function connect(from: Lane, to: Lane): Turn {
+function connect(from: Lane, to: Lane, setbacks: Network['setbacks']): Turn {
   const radius = 5.3
+  if (from.path) {
+    const start = -setbacks[from.axis] + 0.85
+    const end = setbacks[to.axis] - 0.85
+    // Use the chord to estimate an equivalent quarter-circle travel distance.
+    const a = mapped(from, start), b = mapped(to, end)
+    return { lane: to, start, end, radius: Math.hypot(b.x - a.x, b.y - a.y) / Math.SQRT2 }
+  }
   return { lane: to, start: to.lateral * from.dir - radius, radius,
     end: from.lateral * to.dir + radius }
 }
 
-export function coordinates(lane: Lane, position: number, turn?: Turn) {
+function mapped(lane: Lane, position: number): Pose {
+  const p = lane.path!(position * lane.dir, lane.lateral * (lane.axis === 'avenue' ? 1 : -1))
+  return { ...p, angle: p.angle + (lane.dir < 0 ? Math.PI : 0) }
+}
+
+export function coordinates(lane: Lane, position: number, turn?: Turn): Pose {
+  if (lane.path) {
+    if (!turn || position <= turn.start) return mapped(lane, position)
+    // The same tangent at each end keeps turns continuous on angled streets.
+    const a = mapped(lane, turn.start), b = mapped(turn.lane, turn.end)
+    const t = Math.min(1, (position - turn.start) / (turn.radius * Math.PI / 2)), u = 1 - t
+    const k = Math.hypot(b.x - a.x, b.y - a.y) * 0.39
+    const x1 = a.x + Math.cos(a.angle)*k, y1 = a.y + Math.sin(a.angle)*k
+    const x2 = b.x - Math.cos(b.angle)*k, y2 = b.y - Math.sin(b.angle)*k
+    const dx = u*u*(x1-a.x) + 2*u*t*(x2-x1) + t*t*(b.x-x2)
+    const dy = u*u*(y1-a.y) + 2*u*t*(y2-y1) + t*t*(b.y-y2)
+    return { x: u**3*a.x + 3*u*u*t*x1 + 3*u*t*t*x2 + t**3*b.x,
+      y: u**3*a.y + 3*u*u*t*y1 + 3*u*t*t*y2 + t**3*b.y, angle: Math.atan2(dy, dx) }
+  }
   const a = lane.axis === 'avenue' ? (lane.dir === 1 ? 0 : Math.PI) : lane.dir * Math.PI / 2
   const angle = turn ? Math.max(0, (position - turn.start) / turn.radius) : 0
   const s = angle && turn ? turn.start + Math.sin(angle) * turn.radius : position

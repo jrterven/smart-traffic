@@ -1,6 +1,6 @@
 # Signal controller API
 
-The engine accepts a requested green axis at each junction. Return `'avenue'` for east–west traffic or `'cross'` for north–south traffic. The signal state machine handles the transition. The four junctions are numbered J1 to J4 in the interface and indexed 0 to 3 from west to east in code.
+The engine accepts a requested green axis at each junction. Return `'avenue'` for the first named street or `'cross'` for the second. The signal state machine handles the transition. Each [Querétaro site](queretaro.md) has one junction, J1 at index 0. Test corridors have four junctions numbered J1 to J4, indexed 0 to 3 from west to east, with the avenue running east–west.
 
 ## Try a policy in the live simulator
 
@@ -20,7 +20,7 @@ traffic.reset()
 traffic.resume()
 ```
 
-Registration selects **Custom controller** immediately. A refresh restores the bundled example. Use `traffic.observe()` for all four junction snapshots or `traffic.metrics()` for the network. Reset preserves the selected controller and pause state. Reset any state stored in your own callback between trials.
+Registration selects **Custom controller** immediately. A refresh restores the bundled example. Use `traffic.scenario()` for the scenario ID, `traffic.observe()` for the array of one or four junction snapshots and `traffic.metrics()` for the network. Reset preserves the selected controller and pause state. Reset any state stored in your own callback between trials.
 
 To keep a policy in source control, edit [src/sim/custom.ts](../src/sim/custom.ts), run `npm run dev` and choose **Custom controller**. The [built-in policies](../src/sim/signals.ts) implement the same interface.
 
@@ -51,14 +51,14 @@ A change request during green takes effect after a minimum green of five seconds
 
 ## Run without a browser
 
-Use [examples/compare.ts](../examples/compare.ts) as a starting point. Run it with `node examples/compare.ts`. It evaluates the controllers for five simulated minutes each, using the same initial conditions and offered traffic. For external decisions, import the engine directly.
+Use [examples/compare.ts](../examples/compare.ts) as a starting point. Run it with `node examples/compare.ts queretaro` for all ten intersections or pass a single scenario ID. It evaluates the controllers for five simulated minutes each, using the same initial conditions and offered traffic within each location. For external decisions, import the engine directly.
 
 ```ts
 import { TrafficSimulation } from './src/sim/simulation.ts'
 import { HZ } from './src/sim/signals.ts'
 import type { Axis } from './src/sim/network.ts'
 
-const env = new TrafficSimulation('central', { density: 60, seed: 42 })
+const env = new TrafficSimulation('constituyentes-pasteur', { density: 60, seed: 42 })
 let state = env.observe()
 for (let second = 0; second < 300; second++) {
   const actions: Axis[] = state.map(j =>
@@ -70,9 +70,9 @@ for (let second = 0; second < 300; second++) {
 console.log(env.metrics())
 ```
 
-- `new TrafficSimulation(scenario, settings, controller)` creates a run. Scenario IDs are `central`, `park`, `market` and `garden`. Settings and controller are optional.
+- `new TrafficSimulation(scenario, settings, controller)` creates a run. Use a [city site ID](queretaro.md#site-catalog) or `central`, `park`, `market` and `garden`. Settings and controller are optional. The constructor defaults to `central` for compatibility. The browser opens `constituyentes-pasteur` by default.
 - `reset(seed, warmupSeconds)` returns fresh observations. The default 48 second warmup uses a staggered fixed-time plan for every controller. Use `reset(42, 0)` for an empty road. Counters and vehicle waits reset at simulation time zero.
-- `step()` advances one tick (0.05 s). `step(actions)` applies an array of junction requests in J1–J4 order. An omitted entry uses the configured controller. Hold requests over multiple ticks to choose a longer decision interval.
+- `step()` advances one tick (0.05 s). `step(actions)` applies one request per junction in observation order, for example `step(['cross'])` at a city site. An omitted entry uses the configured controller. Hold requests over multiple ticks to choose a longer decision interval.
 - `observe()` returns independent snapshots. `metrics()` reports network statistics. The engine has no dependency on the DOM or wall clock.
 
 ## Reading results

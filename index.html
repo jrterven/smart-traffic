@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#15171a">
-    <meta name="description" content="Run an interactive traffic simulation across four intersections. Change traffic, vehicle behavior and signal control, or plug in your own algorithm.">
+    <meta name="description" content="Explore ten intersections in Santiago de Querétaro and four test corridors. Simulate traffic and compare signal policies.">
     <link rel="icon" href="./mark.svg">
     <link rel="stylesheet" href="/src/style.css">
     <title>Smart Traffic — Intersection Simulator</title>
@@ -14,10 +14,15 @@
       <div class="brand"><img src="./mark.svg" alt="" width="35" height="35"><h1>Smart Traffic</h1></div>
       <span class="bar"></span>
       <div class="menu-anchor">
-        <button id="scenario" data-menu="roads" aria-expanded="false"><i data-icon="Map"></i><span>Central Avenue</span><i data-icon="ChevronDown"></i></button>
-        <div class="popover" id="roads" hidden></div>
+        <button id="scenario" data-menu="roads" aria-expanded="false"><i data-icon="MapPin"></i><span><small>Querétaro, MX</small><b>Constituyentes × Luis Pasteur</b></span><i data-icon="ChevronDown"></i></button>
+        <div class="popover" id="roads" hidden>
+          <h3>Santiago de Querétaro <small>10</small></h3>
+          <div id="sites"></div>
+          <h3>Test corridors <small>4</small></h3>
+          <div id="corridors"></div>
+        </div>
       </div>
-      <div class="time"><span id="status">Running</span><span class="bar"></span><i data-icon="Timer"></i><time>00:00:00</time></div>
+      <div class="time"><span id="status">Simulating</span><span class="bar"></span><i data-icon="Timer"></i><time>00:00:00</time></div>
       <span class="bar desktop"></span>
       <nav>
         <a aria-label="GitHub repository" title="GitHub repository" class="icon-button desktop" href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">
@@ -29,14 +34,15 @@
     </header>
     <main>
       <section id="stage" aria-label="Interactive traffic map">
-        <canvas aria-label="Top-down view of four signalized intersections. Select a junction with keys 1 to 4."></canvas>
-        <div id="loading"><img src="./mark.svg" width="38" height="38" alt="">Loading avenue…</div>
+        <canvas aria-label="Interactive traffic map"></canvas>
+        <div id="loading"><img src="./mark.svg" width="38" height="38" alt="">Loading simulation…</div>
         <button class="hud metrics" id="stats" title="View metrics and export data">
           <span><span class="caption"><i data-icon="Car"></i>Vehicles</span><b id="active">0</b></span>
           <span><span class="caption"><i data-icon="Gauge"></i>Avg. speed</span><b id="speed">0</b> <small>km/h</small></span>
           <span><span class="caption"><i data-icon="Clock3"></i>Avg. wait</span><b id="wait">0</b> <small>s</small></span>
         </button>
         <div class="map-tools">
+          <button id="aerial" class="hud" title="View aerial photograph and map"><i data-icon="ScanEye"></i><span>Aerial photo</span></button>
           <div class="menu-anchor">
             <button data-menu="layers" class="hud icon-button" aria-label="Map layers" title="Map layers" aria-expanded="false"><i data-icon="Layers"></i></button>
             <div id="layers" class="popover" hidden>
@@ -49,13 +55,16 @@
           <button class="hud icon-button" aria-label="Expand map" title="Expand map (F)" id="expand"><i data-icon="Maximize"></i></button>
         </div>
         <div class="hud" id="inspect" hidden>
-          <div><strong>Junction <span id="junction">1</span></strong><button id="dismiss" class="icon-button" aria-label="Close junction"><i data-icon="X"></i></button></div>
+          <div><strong id="junction"></strong><button id="dismiss" class="icon-button" aria-label="Close junction"><i data-icon="X"></i></button></div>
           <div id="avenue-info"></div><div id="cross-info"></div>
           <small id="phase"></small>
         </div>
         <div class="compass">
           <div class="north">N<svg width="23" height="22" viewBox="0 0 22 22"><path fill="#fff" d="M11 1 2 21l9-5 9 5Z"/><path fill="#acaeb2" d="M11 1v15l9 5Z"/></svg></div>
           <span id="scale">20 m</span>
+        </div>
+        <div id="credit" hidden>
+          <button id="author"></button> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
         </div>
         <div class="hud playback">
           <button class="icon-button" aria-label="Restart simulation" title="Restart simulation (R)" id="restart"><i data-icon="RotateCcw"></i></button>
@@ -108,9 +117,17 @@
         </section>
         <div class="footer">
           <a href="https://github.com/jrterven/smart-traffic/blob/main/docs/controllers.md" target="_blank" rel="noopener"><i data-icon="CodeXml"></i>Controller API<i data-icon="ArrowUpRight"></i></a>
+          <a id="language" href="?lang=es" hreflang="es" title="Restart this scenario in Spanish"><i data-icon="Languages"></i>Español</a>
         </div>
       </aside>
     </main>
+    <dialog id="reference">
+      <div class="dialog-title"><h2 id="photo-title"></h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
+      <div id="photo-container"></div>
+      <div class="photo-details"><span id="photo-date"></span><a id="satellite" target="_blank" rel="noopener">Google Maps <i data-icon="ArrowUpRight"></i></a></div>
+      <p>Roads and signals are modeled over an aerial photograph. Lane counts, speeds, traffic demand and timings are simulation settings. They require field verification.</p>
+      <div class="sources"><a id="flight" target="_blank" rel="noopener"></a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    </dialog>
     <dialog id="settings">
       <div class="dialog-title"><h2>Vehicle settings</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
       <p>Fleet and route changes apply to new arrivals. Restart to repopulate the entire avenue.</p>
@@ -124,7 +141,8 @@
     </dialog>
     <dialog id="guide">
       <div class="dialog-title"><h2>Using Smart Traffic</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
-      <p>Choose an avenue in the top bar. Select any intersection to inspect its signals and queues. Drag to pan and scroll or pinch to zoom.</p>
+      <p>Choose a Querétaro intersection or a test corridor in the top bar. Select a junction to inspect signals and queues. Drag to pan and scroll or pinch to zoom.</p>
+      <p>Open Aerial photo to see the source image and a Google Maps link. All traffic and signal plans are simulated.</p>
       <p>Choose a signal controller, then restart for a repeatable run. Open the metrics in the map to compare results or download a CSV.</p>
       <div class="shortcuts">
         <div>Play or pause <kbd>Space</kbd></div><div>Step one second <kbd>.</kbd></div>

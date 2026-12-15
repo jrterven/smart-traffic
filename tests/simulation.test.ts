@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { coordinates, network, scenarios } from '../src/sim/network.ts'
+import { coordinates, corridors, network, scenarios } from '../src/sim/network.ts'
 import type { ScenarioId } from '../src/sim/network.ts'
+import { satellite, siteIds, sites } from '../src/sim/queretaro.ts'
 import { advance, ALL_RED, actuated, fixed, HZ, light, MIN_GREEN, wave } from '../src/sim/signals.ts'
 import type { Controller, Signal } from '../src/sim/signals.ts'
 import { custom } from '../src/sim/custom.ts'
@@ -9,6 +11,59 @@ import { defaults, TrafficSimulation } from '../src/sim/simulation.ts'
 import type { Settings, Vehicle } from '../src/sim/simulation.ts'
 
 const roads = Object.keys(scenarios) as ScenarioId[]
+
+test('the ten mapped sites have unique imagery, a map location and centered approaches', () => {
+  assert.equal(Object.keys(corridors).length, 4)
+  assert.equal(siteIds.length, 10)
+  const locations = new Set<string>()
+  for (const id of siteIds) {
+    const site = sites[id]
+    const url = new URL(satellite(site))
+    assert.equal(url.searchParams.get('center'), site.center.join(','))
+    assert.equal(url.searchParams.get('basemap'), 'satellite')
+    locations.add(url.href)
+    for (const folder of ['', 'thumbs/']) {
+      assert.ok(existsSync(new URL('../public/queretaro/' + folder + id + '.webp', import.meta.url)))
+    }
+    const net = network(id)
+    for (const axis of ['avenue', 'cross'] as const) {
+      const path = net.paths![axis]
+      const center = path(0, 0)
+      assert.ok(Math.hypot(center.x, center.y) < 1e-6)
+      for (const lane of net.lanes.filter(l => l.source && l.axis === axis)) {
+        const [stop] = lane.stops
+        assert.equal(stop.at, -net.setbacks[axis])
+        if (stop.turn) assert.ok(stop.turn.start >= stop.at)
+        for (let p = -lane.end; p <= lane.end; p++) {
+          const {x, y, angle} = coordinates(lane, p)
+          assert.ok([x, y, angle].every(Number.isFinite))
+        }
+      }
+    }
+  }
+  assert.equal(locations.size, siteIds.length)
+})
+
+test('city runs accept one action per tick and replay the same detector history', () => {
+  for (const id of siteIds) {
+    const sim = new TrafficSimulation(id, { seed: 936 })
+    const run = () => {
+      const history = []
+      for (let t = 0; t < 60; t++) {
+        for (let k = 0; k < HZ; k++) sim.step([t < 30 ? 'cross' : 'avenue'])
+        const state = sim.observe()
+        assert.equal(state.length, 1)
+        history.push(state[0])
+      }
+      assert.equal(history[29].axis, 'cross')
+      assert.equal(history[59].axis, 'avenue')
+      return history
+    }
+    const first = run()
+    sim.reset()
+    assert.deepEqual(run(), first)
+  }
+})
 
 test('clearance never opens a conflicting approach, even if requests change', () => {
   const signal: Signal = { axis: 'avenue', stage: 'green', ticks: 0 }
@@ -97,7 +152,7 @@ test('callbacks and explicit actions receive consistent, independent snapshots',
 test('turn paths connect to the correct receiving lanes without jumps', () => {
   for (const id of roads) {
     const net = network(id)
-    assert.equal(net.junctions.length, 4)
+    assert.equal(net.junctions.length, net.scenario.site ? 1 : 4)
     for (const lane of net.lanes) for (const stop of lane.stops) {
       if (stop.mustTurn) assert.ok(stop.turn)
       const t = stop.turn
@@ -119,6 +174,7 @@ const trials: [string, Partial<Settings>, Controller][] = [
 ]
 
 for (const id of roads) for (const [name, settings, controller] of trials) {
+  if (controller === wave && scenarios[id].site) continue
   test(id + ' / ' + name + ' maintains lane separation and signal compliance', () => {
     const sim = new TrafficSimulation(id, settings, controller)
     const initial = sim.vehicles.length

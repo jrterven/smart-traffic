@@ -1,0 +1,222 @@
+{
+  "constituyentes-pasteur": {
+    "source": "69af5eba39d11e74fe7f38bc",
+    "provider": "Luis Sierra",
+    "date": "2026-02-19",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/69af5c5439d11e74fe7f331c/0/69af5c5439d11e74fe7f331d.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      355486.3,
+      2276998.6,
+      355636.3,
+      2277122.6
+    ],
+    "center": [
+      20.587048,
+      -100.385906
+    ],
+    "osm": [
+      20.587019,
+      -100.385826
+    ]
+  },
+  "constituyentes-corregidora": {
+    "source": "69af5eba39d11e74fe7f38bc",
+    "provider": "Luis Sierra",
+    "date": "2026-02-19",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/69af5c5439d11e74fe7f331c/0/69af5c5439d11e74fe7f331d.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      355175.31,
+      2276881.6,
+      355319.31,
+      2277001.6
+    ],
+    "center": [
+      20.585949,
+      -100.388909
+    ],
+    "osm": [
+      20.585947,
+      -100.388819
+    ]
+  },
+  "constituyentes-20-noviembre": {
+    "source": "69af5eba39d11e74fe7f38bc",
+    "provider": "Luis Sierra",
+    "date": "2026-02-19",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/69af5c5439d11e74fe7f331c/0/69af5c5439d11e74fe7f331d.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      356476.16,
+      2276973.46,
+      356628.16,
+      2277093.46
+    ],
+    "center": [
+      20.586879,
+      -100.376399
+    ],
+    "osm": [
+      20.58688,
+      -100.37629
+    ]
+  },
+  "constituyentes-plateros": {
+    "source": "68a76bb827e991e401df05d0",
+    "provider": "geografia_en_viz",
+    "date": "2025-07-29",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/68a7696f27e991e401df0043/0/68a7696f27e991e401df0044.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      357155.96,
+      2277086.04,
+      357311.96,
+      2277214.04
+    ],
+    "center": [
+      20.587984,
+      -100.369868
+    ],
+    "osm": [
+      20.58799,
+      -100.36989
+    ]
+  },
+  "zaragoza-corregidora": {
+    "source": "68b4d7639fa1293b7dab5ded",
+    "provider": "geografia_en_viz",
+    "date": "2025-08-31",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/68b4d5519fa1293b7dab5836/0/68b4d5519fa1293b7dab5837.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      355109.77,
+      2277222.87,
+      355202.77,
+      2277312.87
+    ],
+    "center": [
+      20.588988,
+      -100.389977
+    ],
+    "osm": [
+      20.58891,
+      -100.3899
+    ]
+  },
+  "zaragoza-pasteur": {
+    "source": "68b4d7639fa1293b7dab5ded",
+    "provider": "geografia_en_viz",
+    "date": "2025-08-31",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/68b4d5519fa1293b7dab5836/0/68b4d5519fa1293b7dab5837.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      355396.96,
+      2277333.4,
+      355516.96,
+      2277425.4
+    ],
+    "center": [
+      20.59002,
+      -100.386857
+    ],
+    "osm": [
+      20.58996,
+      -100.38686
+    ]
+  },
+  "ejercito-acordada": {
+    "source": "68a76bb827e991e401df05d0",
+    "provider": "geografia_en_viz",
+    "date": "2025-07-29",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/68a7696f27e991e401df0043/0/68a7696f27e991e401df0044.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      356774.84,
+      2277225.59,
+      356934.84,
+      2277357.59
+    ],
+    "center": [
+      20.589234,
+      -100.373516
+    ],
+    "osm": [
+      20.589219,
+      -100.373519
+    ]
+  },
+  "cerro-blanco-fray-luis": {
+    "source": "6ae3cd364a6a202508c0fd6a",
+    "provider": "geografia_en_viz",
+    "date": "2026-07-30",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/6ae3cb324a6a202508c0f610/0/6ae3cb324a6a202508c0f611.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      357216.87,
+      2275569.82,
+      357382.87,
+      2275705.82
+    ],
+    "center": [
+      20.574329,
+      -100.369113
+    ],
+    "osm": [
+      20.574382,
+      -100.369213
+    ]
+  },
+  "birlain-marques": {
+    "source": "6ae3cd364a6a202508c0fd6a",
+    "provider": "geografia_en_viz",
+    "date": "2026-07-30",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/6ae3cb324a6a202508c0f610/0/6ae3cb324a6a202508c0f611.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      357756.43,
+      2275447.68,
+      357920.43,
+      2275581.68
+    ],
+    "center": [
+      20.573257,
+      -100.363937
+    ],
+    "osm": [
+      20.573272,
+      -100.363944
+    ]
+  },
+  "centro-sur-fray-luis": {
+    "source": "6ae3cd364a6a202508c0fd6a",
+    "provider": "geografia_en_viz",
+    "date": "2026-07-30",
+    "license": "CC-BY 4.0",
+    "sourceUrl": "https://oin-hotosm-temp.s3.us-east-1.amazonaws.com/6ae3cb324a6a202508c0f610/0/6ae3cb324a6a202508c0f611.tif",
+    "crs": "EPSG:32614",
+    "bounds": [
+      357647.39,
+      2274495.62,
+      357815.39,
+      2274635.62
+    ],
+    "center": [
+      20.564675,
+      -100.364888
+    ],
+    "osm": [
+      20.56463,
+      -100.364926
+    ]
+  }
+}

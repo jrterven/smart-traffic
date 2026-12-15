@@ -1,4 +1,4 @@
-import { AVENUE_END, CROSS_END, network } from './network.ts'
+import { network } from './network.ts'
 import type { Axis, Lane, Network, ScenarioId, Stop, Turn } from './network.ts'
 import { advance, DT, fixed, HZ, light } from './signals.ts'
 import type { Controller, Detector, JunctionState, Signal, Timings } from './signals.ts'
@@ -196,7 +196,7 @@ export class TrafficSimulation {
     const turnAt = lane.stops.map(s => s.mustTurn || (random() < turns / 100 && !!s.turn)).indexOf(true)
     const group = this.groups[lane.id]
     const tail = group.at(-1)
-    const position = lane.axis === 'avenue' ? -AVENUE_END : -CROSS_END
+    const position = -lane.end
     const length = models[kind].length
     const gap = tail ? rear(tail) - position - length / 2 : Infinity
     if (gap < GAP + 3) {

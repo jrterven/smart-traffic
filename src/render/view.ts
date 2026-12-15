@@ -1,10 +1,11 @@
-import { AVENUE_END, CROSS_END } from '../sim/network.ts'
+import { AVENUE_END, CROSS_END, coordinates } from '../sim/network.ts'
 import type { Axis, Junction } from '../sim/network.ts'
 import type { TrafficSimulation } from '../sim/simulation.ts'
 import { light } from '../sim/signals.ts'
 import { drawHeadlights, drawVehicle } from './vehicles.ts'
 import { box, glow, terrain } from './terrain.ts'
 import type { Lighting, Context, Images } from './terrain.ts'
+import { siteTerrain } from './site.ts'
 
 export async function loadImages(): Promise<Images> {
   async function load(file: string) {
@@ -52,6 +53,7 @@ export class View {
   canvas: HTMLCanvasElement
   sim: TrafficSimulation
   images: Images
+  photo?: HTMLImageElement
   private c: Context
   private base!: HTMLCanvasElement
   private mode: Lighting = 'day'
@@ -72,11 +74,12 @@ export class View {
   select: (n: number) => void = () => {}
   changed: (scale: number, rotate: boolean) => void = () => {}
 
-  constructor(canvas: HTMLCanvasElement, sim: TrafficSimulation, images: Images) {
+  constructor(canvas: HTMLCanvasElement, sim: TrafficSimulation, images: Images, photo?: HTMLImageElement) {
     this.canvas = canvas
     this.c = canvas.getContext('2d', {alpha: false})!
     this.sim = sim
     this.images = images
+    this.photo = photo
     this.resize()
     this.setLighting('day')
     this.listen()
@@ -85,11 +88,15 @@ export class View {
 
   setLighting(mode: Lighting) {
     this.mode = mode
-    this.base = terrain(this.sim.network, this.images, mode, innerWidth < 720 ? 7 : 11)
+    const density = innerWidth < 720 ? 7 : 11
+    this.base = this.photo
+      ? siteTerrain(this.sim.network, this.photo, this.images, mode, density + 3)
+      : terrain(this.sim.network, this.images, mode, density)
   }
 
-  change(sim: TrafficSimulation) {
+  change(sim: TrafficSimulation, photo?: HTMLImageElement) {
     this.sim = sim
+    this.photo = photo
     this.hover = -1
     this.select(-1)
     this.resize()
@@ -105,11 +112,13 @@ export class View {
     if (this.w === 0 || this.h === 0) return
     this.canvas.width = this.w * this.ratio
     this.canvas.height = this.h * this.ratio
-    this.rotation = this.w < this.h * 0.86
+    const bounds = this.sim.network.scenario.site?.bounds
+    this.rotation = !bounds && this.w < this.h * 0.86
     const length = this.rotation ? this.h : this.w
     const breadth = this.rotation ? this.w : this.h
-    this.fit = Math.max(length / (4 * this.sim.network.scenario.spacing + (this.rotation ? 28 : 0)),
-      breadth / (CROSS_END * 2))
+    this.fit = bounds
+      ? (this.w < this.h ? 1 : 1.12) * Math.max(this.w / (bounds[0] + bounds[1]), this.h / (bounds[2] + bounds[3]))
+      : Math.max(length / (4 * this.sim.network.scenario.spacing + (this.rotation ? 28 : 0)), breadth / (CROSS_END * 2))
     this.scale = zoom * this.fit
     this.constrain()
   }
@@ -117,12 +126,16 @@ export class View {
   private constrain() {
     const w = this.rotation ? this.h : this.w
     const h = this.rotation ? this.w : this.h
-    this.scale = clamp(this.scale, Math.max(w / (AVENUE_END * 2), h / (CROSS_END * 2)), this.fit * 5)
-    const dx = Math.max(0, AVENUE_END - w / (2 * this.scale))
-    const dy = Math.max(0, CROSS_END - h / (2 * this.scale))
-    this.x = clamp(this.x, -dx, dx)
-    this.y = clamp(this.y, -dy, dy)
+    const [left, right, top, bottom] = this.bounds
+    this.scale = clamp(this.scale, Math.max(w / (left + right), h / (top + bottom)), this.fit * 5)
+    const dx = w / (2 * this.scale), dy = h / (2 * this.scale)
+    this.x = clamp(this.x, -left + dx, right - dx)
+    this.y = clamp(this.y, -top + dy, bottom - dy)
     this.changed(this.scale, this.rotation)
+  }
+
+  private get bounds() {
+    return this.sim.network.scenario.site?.bounds ?? [AVENUE_END, AVENUE_END, CROSS_END, CROSS_END]
   }
 
   home() {
@@ -149,6 +162,7 @@ export class View {
   private pick(x: number, y: number) {
     const p = this.local(x, y)
     const net = this.sim.network
+    if (net.paths) return Math.hypot(p.x,p.y) <= Math.max(net.halfCross, net.halfMain) * 1.7 + 9 ? 0 : -1
     if (Math.abs(p.y) > net.halfMain + 10) return -1
     return net.junctions.find(j => Math.abs(p.x - j.x) <= net.halfCross + 10)?.id ?? -1
   }
@@ -205,7 +219,8 @@ export class View {
     const c = this.c
     const s = this.scale
     const area = Math.min(this.w, this.h)
-    const size = clamp(s * 0.24, area < 520 ? 0.76 : 0.94, 1.48)
+    const paths = this.sim.network.paths
+    const size = paths ? clamp(s * 0.16, 0.93, 1.75) : clamp(s * 0.24, area < 520 ? 0.76 : 0.94, 1.48)
     const u = this.rotation ? this.w / 2 + this.y * s : this.w / 2 + (j.x - this.x) * s
     const v = this.rotation ? this.h / 2 + (j.x - this.x) * s : this.h / 2 - this.y * s
     const signal = this.sim.signals[j.id]
@@ -215,7 +230,21 @@ export class View {
       signalHead(c, u + (this.rotation ? -y : x), v + (this.rotation ? x : y), light(signal, axis),
         size, (axis === 'cross') !== this.rotation)
     }
-    if (this.layers.signals) {
+    if (paths && this.layers.signals) {
+      for (const axis of ['avenue', 'cross'] as const) {
+        const side = axis === 'avenue' ? m : r
+        const stop = this.sim.network.setbacks[axis]
+        for (const dir of [-1,1]) {
+          if (axis === 'cross' && (!(dir > 0 ? j.north : j.south) || (j.oneWay && j.oneWay !== dir))) continue
+          const p = paths[axis](-dir * (stop + 1.5), dir * (side + 1.4))
+          c.save()
+          c.translate(u + p.x*s, v + p.y*s)
+          c.rotate(p.angle)
+          signalHead(c, 0, 0, light(signal, axis), size, false)
+          c.restore()
+        }
+      }
+    } else if (this.layers.signals) {
       for (const dir of [-1, 1]) {
         head(-dir * offsetX, dir * (m + 0.7) * s, 'avenue')
         if ((dir > 0 ? j.north : j.south) && (!j.oneWay || j.oneWay === dir)) {
@@ -224,7 +253,7 @@ export class View {
       }
     }
     const active = j.id === this.selected || j.id === this.hover
-    if (active || this.layers.names) {
+    if ((active && !paths) || this.layers.names) {
       const x = this.rotation ? u + offsetY + 26 : u
       const y = this.rotation ? v : v - offsetY - 26
       box(c, x - 19, y - 12, 38, 24, 7, active ? '#64efbf' : '#0e1319ed')
@@ -243,7 +272,8 @@ export class View {
     if (this.rotation) c.rotate(Math.PI / 2)
     c.scale(this.scale, this.scale)
     c.translate(-this.x, -this.y)
-    c.drawImage(this.base, -AVENUE_END, -CROSS_END, AVENUE_END * 2, CROSS_END * 2)
+    const [west, east, north, south] = this.bounds
+    c.drawImage(this.base, -west, -north, west + east, north + south)
     const dark = this.mode !== 'day', blink = this.sim.time % 0.8 < 0.4
     if (dark) {
       c.globalCompositeOperation = 'lighter'
@@ -253,11 +283,10 @@ export class View {
     for (const v of this.sim.vehicles) {
       if (this.layers.queues && v.speed < 0.5) {
         const w = v.length + 0.9
-        const x = v.lane.axis === 'avenue' ? v.position * v.lane.dir : v.lane.lateral
-        const y = v.lane.axis === 'avenue' ? v.lane.lateral : v.position * v.lane.dir
+        const { x, y, angle } = coordinates(v.lane, v.position, v.turn)
         c.save()
         c.translate(x, y)
-        if (v.lane.axis === 'cross') c.rotate(Math.PI / 2)
+        c.rotate(angle)
         box(c, -w / 2, -1.56, w, 3.12, 0.58, '#ff9b12ea')
         c.restore()
       }

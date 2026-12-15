@@ -36,7 +36,7 @@ const X = AVENUE_END, Y = CROSS_END
 const paint = '#f4f2dfdc'
 const yellow = '#f3bc50'
 
-function noise(c: Context, random: () => number) {
+export function noise(c: Context, random: () => number) {
   const n = surface(512, 512)
   const buf = n.createImageData(512, 512)
   for (let i = 0; i < buf.data.length; i += 4) {
@@ -57,7 +57,7 @@ function noise(c: Context, random: () => number) {
   c.restore()
 }
 
-function arrow(c: Context, x: number, y: number, dir: number, right: boolean, through: boolean) {
+export function arrow(c: Context, x: number, y: number, dir: number, right: boolean, through: boolean) {
   c.save()
   c.translate(x, y)
   if (dir === -1) c.rotate(Math.PI)
@@ -157,7 +157,7 @@ function dash(c: Context, a: number, b: number, offset: number) {
   }
 }
 
-function tree(c: Context, images: Images, x: number, y: number, d: number, i: number) {
+export function tree(c: Context, images: Images, x: number, y: number, d: number, i: number) {
   const w = images.trees.width / 2
   const h = images.trees.height / 2
   const left = (i % 2) * w, top = (i % 4 < 2 ? 0 : h)
@@ -207,7 +207,7 @@ function parcel(c: Context, images: Images, tile: number, left: number, right: n
   }
 }
 
-function illuminate(c: Context, lamps: Lamp[], mode: Lighting) {
+export function illuminate(c: Context, lamps: Lamp[], mode: Lighting) {
   for (const {x, y} of lamps) {
     c.strokeStyle = '#29292766'
     c.lineWidth = 0.17

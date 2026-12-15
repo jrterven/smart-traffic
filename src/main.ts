@@ -1,18 +1,21 @@
 import { ArrowUpRight, Car, CarFront, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
-  createElement, Download, Gauge, Layers, LocateFixed, Map, Maximize, Minimize, Minus, Moon, PanelRight,
+  createElement, Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, ScanEye,
   Pause, Play, Plus, RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X } from 'lucide'
 import { TrafficSimulation } from './sim/simulation.ts'
 import type { Settings } from './sim/simulation.ts'
-import { scenarios } from './sim/network.ts'
+import { corridors, scenarios } from './sim/network.ts'
+import { firstSite, flights, satellite, siteIds } from './sim/queretaro.ts'
+import { loadPhoto } from './render/site.ts'
 import type { ScenarioId } from './sim/network.ts'
 import { actuated, DT, fixed, HZ, light, wave } from './sim/signals.ts'
 import type { Controller } from './sim/signals.ts'
 import { custom } from './sim/custom.ts'
 import { loadImages, View } from './render/view.ts'
 import type { Lighting } from './render/terrain.ts'
+import { localizePage, spanish, t } from './locale.ts'
 
 const icons = { ArrowUpRight, Car, CarFront, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
-  Download, Gauge, Layers, LocateFixed, Map, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus,
+  Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus, ScanEye,
   RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X }
 function icon(name: keyof typeof icons) {
   return createElement(icons[name], { class: 'lucide', 'aria-hidden': 'true' })
@@ -20,6 +23,7 @@ function icon(name: keyof typeof icons) {
 const get = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!
 const all = (s: string) => document.querySelectorAll<HTMLElement>(s)
 const on = (selector: string, fn: () => void) => { get(selector).onclick = fn }
+localizePage()
 all('[data-icon]').forEach(e => e.replaceWith(icon(e.dataset.icon as keyof typeof icons)))
 
 const policies = {
@@ -29,10 +33,12 @@ const policies = {
   custom: ['Custom controller', 'Run your own signal policy', custom],
 } as const
 type Policy = keyof typeof policies
-let road: ScenarioId = 'central'
+const url = new URL(location.href)
+const requested = url.searchParams.get('site') as ScenarioId
+let road: ScenarioId = Object.hasOwn(scenarios, requested) ? requested : firstSite
 let policy: Policy = 'fixed'
 let userPolicy: Controller = custom
-let sim = new TrafficSimulation()
+let sim = new TrafficSimulation(road)
 let runSeed = sim.settings.seed
 let playing = true
 let rate = 1
@@ -41,14 +47,15 @@ let last = 0
 let lastReadout = 0
 let toastTimer = 0
 const seed = get<HTMLInputElement>('.seed input')
-const view = new View(get('canvas'), sim, await loadImages().catch(error => {
-  get('#loading').textContent = 'Unable to load the scenery. Check your connection and reload.'
+const [images, photo] = await Promise.all([loadImages(), sim.network.scenario.site ? loadPhoto(road) : undefined]).catch(error => {
+  get('#loading').textContent = t('Unable to load the scenery. Check your connection and reload.')
   throw error
-}))
+})
+const view = new View(get('canvas'), sim, images, photo)
 get('#loading').remove()
 
 function toast(message: string) {
-  get('#toast').textContent = message
+  get('#toast').textContent = t(message)
   get('#toast').hidden = false
   clearTimeout(toastTimer)
   toastTimer = window.setTimeout(() => get('#toast').hidden = true, 2100)
@@ -77,8 +84,11 @@ function updateSlider(name: SliderKey) {
   input.style.setProperty('--fill', (value - min) * 100 / (max - min) + '%')
   input.setAttribute('aria-valuetext', value + unit)
   get('output[for=' + name + ']').textContent = value + unit
-  get('label[for=' + name + ']').textContent =
-    policy === 'actuated' && name.endsWith('Green') ? 'Max. ' + label.toLowerCase() : label
+  const site = sim.network.scenario.site
+  const street = name === 'avenueGreen' ? site?.avenue : name === 'crossGreen' ? site?.cross : undefined
+  const caption = street ? (spanish ? 'Verde en ' + street.name : street.name + ' green') : t(label)
+  get('label[for=' + name + ']').textContent = policy === 'actuated' && name.endsWith('Green')
+    ? (spanish ? caption.replace('Verde', 'Verde máx.') : 'Max. ' + (street ? caption : caption.toLowerCase())) : caption
 }
 for (const field of all('[data-slider]')) {
   const name = field.dataset.slider as SliderKey
@@ -119,9 +129,10 @@ all('[data-menu]').forEach(b => b.onclick = () => {
 function option(parent: string, id: string, name: string, description: string, select: () => void) {
   const b = document.createElement('button')
   b.dataset.option = id
-  b.innerHTML = '<span>' + name + '<small>' + description + '</small></span>'
+  b.innerHTML = '<span>' + t(name) + '<small>' + t(description) + '</small></span>'
   b.onclick = () => { closeMenus(); select() }
   get(parent).append(b)
+  return b
 }
 function selectOption(parent: string, id: string) {
   all(parent + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.option === id)))
@@ -129,31 +140,81 @@ function selectOption(parent: string, id: string) {
 function pickPolicy(key: Policy) {
   policy = key
   sim.controller = key === 'custom' ? userPolicy : policies[key][2]
-  get('#algorithm span').textContent = policies[key][0]
+  get('#algorithm span').textContent = t(policies[key][0])
   selectOption('#policies', key)
   updateSlider('avenueGreen')
   updateSlider('crossGreen')
   const info = get('#custom-info')
   info.hidden = key !== 'custom'
-  info.textContent = userPolicy === custom
+  info.textContent = t(userPolicy === custom
     ? 'Running the queue example. Edit src/sim/custom.ts or connect a function with the Controller API.'
-    : 'Your registered controller is active.'
+    : 'Your registered controller is active.')
   get('[data-slider=avenueGreen]').hidden = get('[data-slider=crossGreen]').hidden = !info.hidden
 }
 for (const key of Object.keys(policies) as Policy[]) {
   const [name, description] = policies[key]
   option('#policies', key, name, description, () => pickPolicy(key))
 }
-for (const key of Object.keys(scenarios) as ScenarioId[]) {
-  const { name, description } = scenarios[key]
-  option('#roads', key, name, description, () => {
-    if (road === key) return
+let request = 0
+async function changeScenario(key: ScenarioId) {
+  const version = ++request
+  if (road === key) return
+  try {
+    const image = scenarios[key].site ? await loadPhoto(key) : undefined
+    if (version !== request) return
     road = key
-    fresh(false)
-  })
+    url.searchParams.set('site', key)
+    history.replaceState(null, '', url)
+    fresh(false, image)
+    document.body.classList.remove('show-panel')
+  } catch (error) {
+    console.error(error)
+    toast('Could not load the aerial photograph. Try again.')
+  }
 }
+for (const key of [...siteIds, ...Object.keys(corridors)] as ScenarioId[]) {
+  const { name, description, site } = scenarios[key]
+  const button = option(site ? '#sites' : '#corridors', key, name, description, () => changeScenario(key))
+  if (site) {
+    const preview = new Image()
+    preview.alt = ''
+    preview.fetchPriority = 'low'
+    preview.src = './queretaro/thumbs/' + key + '.webp'
+    button.prepend(preview)
+  }
+}
+function locationInfo() {
+  const { name, site } = scenarios[road]
+  const language = get<HTMLAnchorElement>('#language')
+  const translated = new URL(url)
+  language.hreflang = spanish ? 'en' : 'es'
+  translated.searchParams.set('lang', language.hreflang)
+  language.href = translated.href
+  selectOption('#roads', road)
+  get('#scenario b').textContent = name
+  get('#scenario small').textContent = site ? 'Querétaro, MX' : t('Test corridors')
+  get('#credit').hidden = get('#aerial').hidden = !site
+  get('[data-option=wave]').hidden = !!site
+  document.body.classList.toggle('city', !!site)
+  document.title = name + ' — Smart Traffic'
+  get('canvas').setAttribute('aria-label', name + ' · ' + (site ? 'Querétaro' : t('Four signalized intersections')))
+  if (!site) return
+  const source = flights[site.flight]
+  get('#author').textContent = '© ' + source.credit + ' · OpenAerialMap'
+  get('#photo-title').textContent = name
+  get('#photo-date').textContent = site.district + ' · Querétaro · ' + source.date
+  get<HTMLAnchorElement>('#satellite').href = satellite(site)
+  get<HTMLAnchorElement>('#flight').href = 'https://api.openaerialmap.org/meta/' + source.id
+  get('#flight').textContent = '© ' + source.credit + ' · OpenAerialMap'
+  if (view.photo) {
+    view.photo.alt = name + ' · ' + source.title
+    get('#photo-container').replaceChildren(view.photo)
+  }
+}
+on('#aerial', () => get<HTMLDialogElement>('#reference').showModal())
+on('#author', () => get('#aerial').click())
 selectOption('#policies', policy)
-selectOption('#roads', road)
+locationInfo()
 
 function lighting(mode: Lighting) {
   view.setLighting(mode)
@@ -178,7 +239,7 @@ view.home()
 view.select = id => {
   view.selected = id
   get('#inspect').hidden = id < 0
-  if (id >= 0) get('#junction').textContent = String(id + 1)
+  if (id >= 0) get('#junction').textContent = sim.network.scenario.site?.district ?? t('Junction') + ' ' + (id + 1)
   readout()
 }
 on('#dismiss', () => view.select(-1))
@@ -193,8 +254,8 @@ function expand() {
   document.body.classList.remove('show-panel')
   const button = get('#expand')
   button.replaceChildren(icon(expanded ? 'Minimize' : 'Maximize'))
-  button.title = expanded ? 'Exit expanded view (F)' : 'Expand map (F)'
-  button.setAttribute('aria-label', expanded ? 'Exit expanded view' : 'Expand map')
+  button.title = t(expanded ? 'Exit expanded view (F)' : 'Expand map (F)')
+  button.setAttribute('aria-label', t(expanded ? 'Exit expanded view' : 'Expand map'))
 }
 on('#toggle', togglePanel)
 on('#scrim', togglePanel)
@@ -228,9 +289,9 @@ function play(next: boolean) {
   document.body.classList.toggle('paused', !playing)
   const run = get('#run')
   run.replaceChildren(icon(playing ? 'Pause' : 'Play'))
-  run.title = playing ? 'Pause (Space)' : 'Play (Space)'
-  run.setAttribute('aria-label', playing ? 'Pause simulation' : 'Play simulation')
-  get('#status').textContent = playing ? 'Running' : 'Paused'
+  run.title = t(playing ? 'Pause (Space)' : 'Play (Space)')
+  run.setAttribute('aria-label', t(playing ? 'Pause simulation' : 'Play simulation'))
+  get('#status').textContent = t(playing ? 'Simulating' : 'Paused')
   last = performance.now()
   lag = 0
 }
@@ -248,7 +309,7 @@ function restart() {
   clearRun()
   toast('Simulation restarted')
 }
-function fresh(reset: boolean) {
+function fresh(reset: boolean, image = reset ? view.photo : undefined) {
   sim = new TrafficSimulation(road, reset ? {} : { ...sim.settings, speedLimit: scenarios[road].limit })
   if (reset) {
     policy = 'fixed'
@@ -256,10 +317,10 @@ function fresh(reset: boolean) {
     if (!get('[data-mode=day]').matches('[aria-pressed=true]')) lighting('day')
     toast('Default settings restored')
   }
-  get('#scenario span').textContent = scenarios[road].name
-  selectOption('#roads', road)
+  if (policy === 'wave' && sim.network.scenario.site) policy = 'fixed'
   pickPolicy(policy)
-  view.change(sim)
+  view.change(sim, image)
+  locationInfo()
   seed.value = String(sim.settings.seed)
   for (const key of Object.keys(sliders) as SliderKey[]) updateSlider(key)
   clearRun()
@@ -289,7 +350,7 @@ document.addEventListener('keydown', event => {
     return
   }
   if (key === ' ' && (event.target as Element).matches('button:focus-visible,input[type=checkbox]')) return
-  if (key >= '1' && key <= '4' && key.length === 1) view.select(Number(key) - 1)
+  if (key >= '1' && Number(key) <= sim.signals.length && key.length === 1) view.select(Number(key) - 1)
   if (!shortcuts[key]) return
   event.preventDefault()
   shortcuts[key]()
@@ -308,25 +369,26 @@ function readout() {
   get('#wait').textContent = m.meanWait.toFixed(1)
   if (view.selected >= 0) {
     const j = sim.observe()[view.selected], signal = sim.signals[j.id]
+    const street = (axis: 'avenue' | 'cross') => sim.network.scenario.site?.[axis].name ?? t(axis === 'avenue' ? 'Avenue' : 'Cross street')
     for (const axis of ['avenue', 'cross'] as const) {
       const lamp = light(signal, axis)
       const color = { green: '#5aeaac', yellow: '#ffc34e', red: '#ff5a55' }[lamp]
-      get('#' + axis + '-info').innerHTML = '<i style="background:' + color + '" title="' + lamp + '"></i>' +
-        (axis === 'avenue' ? 'Avenue' : 'Cross street') + '<b>' + j[axis].queued + ' queued</b>'
+      get('#' + axis + '-info').innerHTML = '<i style="background:' + color + '" title="' + t(lamp) + '"></i>' +
+        street(axis) + '<b>' + j[axis].queued + ' ' + t('queued') + '</b>'
     }
-    get('#phase').textContent = (j.stage === 'clearance' ? 'All red' : (j.axis === 'avenue' ? 'Avenue ' : 'Cross street ') + j.stage) +
-      ' · ' + j.elapsed.toFixed(1) + ' s elapsed'
+    get('#phase').textContent = (j.stage === 'clearance' ? t('All red') : street(j.axis) + ' · ' + t(j.stage)) +
+      ' · ' + j.elapsed.toFixed(1) + ' s'
   }
   if (analytics.open) {
-    get('#summary').textContent = scenarios[road].name + ' · ' + policies[policy][0] + ' · ' + clock(m.time)
+    get('#summary').textContent = scenarios[road].name + ' · ' + t(policies[policy][0]) + ' · ' + clock(m.time)
     const rows = { 'Active vehicles': m.active, 'Stopped vehicles': m.stopped, 'Completed trips': m.completed,
-      'Blocked arrivals': m.blocked, 'Total stopped time': m.stoppedSeconds.toFixed(1) + ' vehicle-s',
+      'Blocked arrivals': m.blocked, 'Total stopped time': m.stoppedSeconds.toFixed(1) + (spanish ? ' veh·s' : ' vehicle-s'),
       'Average speed': m.meanSpeed.toFixed(2) + ' km/h', 'Average wait': m.meanWait.toFixed(2) + ' s' }
-    get('#report').innerHTML = Object.entries(rows).map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('')
+    get('#report').innerHTML = Object.entries(rows).map(([k, v]) => '<div>' + t(k) + '<b>' + v + '</b></div>').join('')
   }
 }
 
-const columns = 'seconds,scenario,controller,seed,density,speed_limit_kmh,side_pct,heavy_pct,turn_pct,variation_pct,headway_s,avenue_s,cross_s,yellow_s,active,stopped,mean_speed_kmh,mean_wait_s,completed,admitted,blocked,stopped_vehicle_s,j1_queue,j2_queue,j3_queue,j4_queue'
+const columns = 'seconds,scenario,controller,seed,density,speed_limit_kmh,side_pct,heavy_pct,turn_pct,variation_pct,headway_s,avenue_s,cross_s,yellow_s,active,stopped,mean_speed_kmh,mean_wait_s,completed,admitted,blocked,stopped_vehicle_s'
 let records: string[] = []
 function sample() {
   const m = sim.metrics(), s = sim.settings
@@ -337,7 +399,8 @@ function sample() {
 }
 on('#download', () => {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([[columns, ...records].join('\n')], {type: 'text/csv'}))
+  const header = [columns, ...sim.signals.map((_, i) => 'j' + (i + 1) + '_queue')].join(',')
+  a.href = URL.createObjectURL(new Blob([[header, ...records].join('\n')], {type: 'text/csv'}))
   a.download = 'smart-traffic-' + road + '-' + policy + '.csv'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
@@ -375,6 +438,7 @@ function frame(now: number) {
 }
 
 const api = {
+  scenario: () => road,
   registerController(fn: Controller) {
     if (typeof fn !== 'function') throw new TypeError('Supply a synchronous controller function.')
     userPolicy = fn
