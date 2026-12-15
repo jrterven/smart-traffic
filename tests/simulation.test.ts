@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { coordinates, corridors, network, scenarios } from '../src/sim/network.ts'
 import type { ScenarioId } from '../src/sim/network.ts'
 import { satellite, siteIds, sites } from '../src/sim/queretaro.ts'
-import { advance, ALL_RED, actuated, fixed, HZ, light, MIN_GREEN, wave } from '../src/sim/signals.ts'
+import { advance, ALL_RED, actuated, fixed, HZ, light, MIN_GREEN, waitPriority, wave } from '../src/sim/signals.ts'
 import type { Controller, Signal } from '../src/sim/signals.ts'
 import { custom } from '../src/sim/custom.ts'
 import { defaults, TrafficSimulation } from '../src/sim/simulation.ts'
@@ -170,6 +170,7 @@ const trials: [string, Partial<Settings>, Controller][] = [
   ['saturated turning lanes', {density: 100, turns: 100, heavy: 50, headway: 0.8, sideDemand: 150}, fixed],
   ['green wave', {speedLimit: 80, headway: 0.8}, wave],
   ['vehicle actuated', {density: 80, turns: 70}, actuated],
+  ['wait priority', {model: 'platoons', density: 65, turns: 45}, waitPriority],
   ['custom policy', {density: 90, sideDemand: 125}, custom],
 ]
 

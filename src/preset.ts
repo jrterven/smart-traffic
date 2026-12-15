@@ -1,0 +1,58 @@
+import { availablePolicies } from './sim/backtest.ts'
+import type { Policy } from './sim/backtest.ts'
+import { trafficModels } from './sim/demand.ts'
+import type { TrafficModel } from './sim/demand.ts'
+import { scenarios } from './sim/network.ts'
+import type { ScenarioId } from './sim/network.ts'
+import { defaults } from './sim/simulation.ts'
+import type { Settings } from './sim/simulation.ts'
+
+type Slider = [string, number, number, number, string]
+export const sliders = {
+  density: ['Traffic density', 0, 100, 1, '%'],
+  speedLimit: ['Speed limit', 20, 80, 5, ' km/h'],
+  avenueGreen: ['Avenue green', 6, 70, 1, ' s'],
+  crossGreen: ['Cross street green', 6, 70, 1, ' s'],
+  yellow: ['Yellow light', 2, 6, 1, ' s'],
+  heavy: ['Buses and trucks', 0, 100, 1, '%'],
+  turns: ['Right turns from curb lane', 0, 100, 1, '%'],
+  variation: ['Speed variation', 0, 30, 1, '%'],
+  headway: ['Following time', 0.8, 3, 0.1, ' s'],
+  sideDemand: ['Side street demand relative to avenue', 0, 150, 5, '%'],
+} satisfies Record<Exclude<keyof Settings, 'seed' | 'model'>, Slider>
+export type SliderKey = keyof typeof sliders
+
+const keys = Object.keys(sliders) as SliderKey[]
+
+export function readPreset(params: URLSearchParams, scenario: ScenarioId) {
+  function number(key: string, min: number, max: number, increment: number, fallback: number) {
+    const raw = params.get(key)?.trim()
+    const value = Number(raw)
+    const step = (value - min) / increment
+    return raw && value >= min && value <= max && Math.abs(step - Math.round(step)) < 1e-7 ? value : fallback
+  }
+  const settings = {...defaults, speedLimit: scenarios[scenario].limit}
+  for (const key of keys) {
+    const [,min,max,step] = sliders[key]
+    settings[key] = number(key, min, max, step, settings[key])
+  }
+  settings.seed = number('seed', 0, 2147483647, 1, defaults.seed)
+  const model = params.get('model') as TrafficModel
+  if (trafficModels.includes(model)) settings.model = model
+  const policy = params.get('controller') as Policy
+  const seconds = params.get('seconds') === 'manual' ? null : number('seconds', 0.05, 86400, 0.05, 300)
+  return { settings, seconds, policy: availablePolicies(scenario).includes(policy) ? policy : 'fixed' as const }
+}
+
+export function presetURL(base: URL, scenario: ScenarioId, settings: Settings, policy: Policy, seconds: number | null) {
+  const url = new URL(base.pathname, base.origin)
+  const params = url.searchParams
+  if (base.searchParams.get('lang') === 'es') params.set('lang', 'es')
+  params.set('site', scenario)
+  params.set('model', settings.model)
+  params.set('seed', String(settings.seed))
+  params.set('seconds', String(seconds ?? 'manual'))
+  params.set('controller', policy)
+  for (const key of keys) params.set(key, String(settings[key]))
+  return url
+}

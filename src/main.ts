@@ -1,4 +1,5 @@
-import { ArrowUpRight, Car, CarFront, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+import { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+  Dices, Infinity as InfinityIcon, Link2, Route, Square,
   createElement, Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, ScanEye,
   Pause, Play, Plus, RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X } from 'lucide'
 import { TrafficSimulation } from './sim/simulation.ts'
@@ -7,14 +8,22 @@ import { corridors, scenarios } from './sim/network.ts'
 import { firstSite, flights, satellite, siteIds } from './sim/queretaro.ts'
 import { loadPhoto } from './render/site.ts'
 import type { ScenarioId } from './sim/network.ts'
-import { actuated, DT, fixed, HZ, light, wave } from './sim/signals.ts'
+import { DT, HZ, light } from './sim/signals.ts'
 import type { Controller } from './sim/signals.ts'
-import { custom } from './sim/custom.ts'
+import { advanceTrial, controllers, durationTicks, result } from './sim/backtest.ts'
+import type { Policy, CustomPolicy, Result } from './sim/backtest.ts'
+import { trafficModels } from './sim/demand.ts'
+import { csvRow } from './sim/export.ts'
+import { clock, policies, profiles } from './labels.ts'
+import { download, resultsPanel } from './results.ts'
+import { presetURL, readPreset, sliders } from './preset.ts'
+import type { SliderKey } from './preset.ts'
 import { loadImages, View } from './render/view.ts'
 import type { Lighting } from './render/terrain.ts'
 import { localizePage, spanish, t } from './locale.ts'
 
-const icons = { ArrowUpRight, Car, CarFront, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+const icons = { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+  Dices, Infinity: InfinityIcon, Link2, Route, Square,
   Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus, ScanEye,
   RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X }
 function icon(name: keyof typeof icons) {
@@ -26,27 +35,27 @@ const on = (selector: string, fn: () => void) => { get(selector).onclick = fn }
 localizePage()
 all('[data-icon]').forEach(e => e.replaceWith(icon(e.dataset.icon as keyof typeof icons)))
 
-const policies = {
-  fixed: ['Fixed time', 'Preset green times for each street', fixed],
-  wave: ['Green wave', 'Offset signals for eastbound traffic', wave],
-  actuated: ['Vehicle actuated', 'Switch based on approaching vehicles', actuated],
-  custom: ['Custom controller', 'Run your own signal policy', custom],
-} as const
-type Policy = keyof typeof policies
-const url = new URL(location.href)
+let url = new URL(location.href)
 const requested = url.searchParams.get('site') as ScenarioId
 let road: ScenarioId = Object.hasOwn(scenarios, requested) ? requested : firstSite
-let policy: Policy = 'fixed'
-let userPolicy: Controller = custom
-let sim = new TrafficSimulation(road)
-let runSeed = sim.settings.seed
-let playing = true
+const preset = readPreset(url.searchParams, road)
+let policy: Policy = preset.policy
+let userPolicy: CustomPolicy | undefined
+let sim = new TrafficSimulation(road, preset.settings, controllers[policy])
+type Phase = 'ready' | 'running' | 'paused' | 'finished'
+let phase: Phase = 'ready'
+let endTick = 300 * HZ
+let manual = false
+let lastDuration = 300
+let records: string[] = []
+let lastSample = -1
 let rate = 1
 let lag = 0
 let last = 0
 let lastReadout = 0
 let toastTimer = 0
-const seed = get<HTMLInputElement>('.seed input')
+const seed = get<HTMLInputElement>('#seed')
+const duration = get<HTMLInputElement>('#duration')
 const [images, photo] = await Promise.all([loadImages(), sim.network.scenario.site ? loadPhoto(road) : undefined]).catch(error => {
   get('#loading').textContent = t('Unable to load the scenery. Check your connection and reload.')
   throw error
@@ -61,20 +70,6 @@ function toast(message: string) {
   toastTimer = window.setTimeout(() => get('#toast').hidden = true, 2100)
 }
 
-type Slider = [string, number, number, number, string]
-const sliders = {
-  density: ['Traffic density', 0, 100, 1, '%'],
-  speedLimit: ['Speed limit', 20, 80, 5, ' km/h'],
-  avenueGreen: ['Avenue green', 6, 70, 1, ' s'],
-  crossGreen: ['Cross street green', 6, 70, 1, ' s'],
-  yellow: ['Yellow light', 2, 6, 1, ' s'],
-  heavy: ['Buses and trucks', 0, 100, 1, '%'],
-  turns: ['Right turns from curb lane', 0, 100, 1, '%'],
-  variation: ['Speed variation', 0, 30, 1, '%'],
-  headway: ['Following time', 0.8, 3, 0.1, ' s'],
-  sideDemand: ['Side street demand relative to avenue', 0, 150, 5, '%'],
-} satisfies Record<Exclude<keyof Settings, 'seed'>, Slider>
-type SliderKey = keyof typeof sliders
 
 function updateSlider(name: SliderKey) {
   const value = sim.settings[name]
@@ -97,9 +92,12 @@ for (const field of all('[data-slider]')) {
     '"></output><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" id="' + name + '">'
   const input = get<HTMLInputElement>('#' + name)
   input.oninput = () => {
+    if (locked()) return
+    if (phase === 'finished') resetTrial()
     sim.settings[name] = input.valueAsNumber
     updateSlider(name)
   }
+  input.onchange = () => { if (!locked()) resetTrial() }
   updateSlider(name)
 }
 
@@ -119,8 +117,8 @@ all('[data-menu]').forEach(b => b.onclick = () => {
   menu.hidden = !open
   if (open) {
     menu.classList.remove('up')
-    if (menu.id === 'policies' && menu.getBoundingClientRect().bottom > innerHeight) {
-      menu.classList.add('up')
+    if (menu.closest('aside') && menu.getBoundingClientRect().bottom > innerHeight) {
+      if (b.getBoundingClientRect().top > innerHeight / 2) menu.classList.add('up')
       menu.scrollIntoView({block: 'nearest'})
     }
     b.setAttribute('aria-expanded', 'true')
@@ -139,33 +137,43 @@ function selectOption(parent: string, id: string) {
 }
 function pickPolicy(key: Policy) {
   policy = key
-  sim.controller = key === 'custom' ? userPolicy : policies[key][2]
+  sim.controller = key === 'custom' && userPolicy ? userPolicy.fn : controllers[key]
   get('#algorithm span').textContent = t(policies[key][0])
   selectOption('#policies', key)
   updateSlider('avenueGreen')
   updateSlider('crossGreen')
   const info = get('#custom-info')
   info.hidden = key !== 'custom'
-  info.textContent = t(userPolicy === custom
+  info.textContent = t(!userPolicy
     ? 'Running the queue example. Edit src/sim/custom.ts or connect a function with the Controller API.'
     : 'Your registered controller is active.')
-  get('[data-slider=avenueGreen]').hidden = get('[data-slider=crossGreen]').hidden = !info.hidden
+  get('[data-slider=avenueGreen]').hidden = get('[data-slider=crossGreen]').hidden = key === 'custom' || key === 'wait'
 }
 for (const key of Object.keys(policies) as Policy[]) {
   const [name, description] = policies[key]
-  option('#policies', key, name, description, () => pickPolicy(key))
+  option('#policies', key, name, description, () => {
+    if (locked()) return
+    pickPolicy(key)
+    resetTrial()
+  })
+}
+for (const key of trafficModels) {
+  const [name, description] = profiles[key]
+  option('#models', key, name, description, () => {
+    if (locked()) return
+    sim.settings.model = key
+    resetTrial()
+  })
 }
 let request = 0
 async function changeScenario(key: ScenarioId) {
   const version = ++request
-  if (road === key) return
+  if (locked() || road === key) return
   try {
     const image = scenarios[key].site ? await loadPhoto(key) : undefined
-    if (version !== request) return
+    if (version !== request || locked()) return
     road = key
-    url.searchParams.set('site', key)
-    history.replaceState(null, '', url)
-    fresh(false, image)
+    fresh({...sim.settings, speedLimit: scenarios[key].limit}, image)
     document.body.classList.remove('show-panel')
   } catch (error) {
     console.error(error)
@@ -185,11 +193,8 @@ for (const key of [...siteIds, ...Object.keys(corridors)] as ScenarioId[]) {
 }
 function locationInfo() {
   const { name, site } = scenarios[road]
-  const language = get<HTMLAnchorElement>('#language')
-  const translated = new URL(url)
-  language.hreflang = spanish ? 'en' : 'es'
-  translated.searchParams.set('lang', language.hreflang)
-  language.href = translated.href
+  get('#road-main').textContent = site?.avenue.name ?? name
+  get('#road-side').textContent = site?.cross.name ?? t('Side streets')
   selectOption('#roads', road)
   get('#scenario b').textContent = name
   get('#scenario small').textContent = site ? 'Querétaro, MX' : t('Test corridors')
@@ -213,7 +218,7 @@ function locationInfo() {
 }
 on('#aerial', () => get<HTMLDialogElement>('#reference').showModal())
 on('#author', () => get('#aerial').click())
-selectOption('#policies', policy)
+pickPolicy(policy)
 locationInfo()
 
 function lighting(mode: Lighting) {
@@ -262,80 +267,237 @@ on('#scrim', togglePanel)
 on('#close-controls', togglePanel)
 on('#expand', expand)
 const settings = get<HTMLDialogElement>('#settings')
-const analytics = get<HTMLDialogElement>('#analytics')
+const panel = resultsPanel({
+  current: currentResult, locked, reuse: run => void reuse(run), custom: () => userPolicy, notify: toast,
+})
 on('#vehicles', () => settings.showModal())
 on('#help', () => get<HTMLDialogElement>('#guide').showModal())
-on('#stats', () => { analytics.showModal(); readout() })
 document.querySelectorAll('dialog').forEach(dialog => {
-  const close = () => { if (seed.reportValidity()) dialog.close() }
-  dialog.querySelector('button')!.onclick = close
+  dialog.querySelector('button')!.onclick = () => dialog.close()
   dialog.onclick = e => {
     const b = dialog.getBoundingClientRect()
-    if (e.target === dialog && (e.clientX < b.x || e.clientX > b.right || e.clientY < b.y || e.clientY > b.bottom)) close()
+    if (e.target === dialog && (e.clientX < b.x || e.clientX > b.right || e.clientY < b.y || e.clientY > b.bottom)) dialog.close()
   }
 })
-seed.required = true
-seed.oninput = () => { if (seed.validity.valid) sim.settings.seed = seed.valueAsNumber }
-settings.onclose = () => { seed.value = String(sim.settings.seed) }
-on('#apply', () => { if (seed.reportValidity()) settings.close() })
-on('#populate', () => {
-  if (!seed.reportValidity()) return
-  settings.close()
-  restart()
-})
+on('#apply', () => settings.close())
 
-function play(next: boolean) {
-  playing = next
-  document.body.classList.toggle('paused', !playing)
+function locked() { return phase === 'running' || phase === 'paused' }
+function currentResult(stopped = false) { return result(sim, policy, stopped, userPolicy?.name) }
+
+function setPhase(next: Phase) {
+  phase = next
+  const running = next === 'running'
+  const inTrial = locked()
+  document.body.classList.toggle('paused', next === 'paused')
+  document.body.classList.toggle('in-trial', inTrial)
+  get('#status').textContent = t({ ready: 'Ready', running: 'Simulating', paused: 'Paused', finished: 'Finished' }[next])
   const run = get('#run')
-  run.replaceChildren(icon(playing ? 'Pause' : 'Play'))
-  run.title = t(playing ? 'Pause (Space)' : 'Play (Space)')
-  run.setAttribute('aria-label', t(playing ? 'Pause simulation' : 'Play simulation'))
-  get('#status').textContent = t(playing ? 'Simulating' : 'Paused')
+  run.replaceChildren(icon(running ? 'Pause' : 'Play'))
+  if (!inTrial) run.append(t('Start'))
+  run.title = t(!inTrial ? 'Start' : running ? 'Pause (Space)' : 'Play (Space)')
+  run.setAttribute('aria-label', t(!inTrial ? 'Start' : running ? 'Pause simulation' : 'Play simulation'))
+  get('#stop').hidden = get('#lock-note').hidden = !inTrial
+  get('#progress').hidden = !inTrial || manual
+  document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+    '.experiment input, .experiment button, #settings input, #scenario, #reset, #restart'
+  ).forEach(control => control.disabled = inTrial)
+  duration.disabled = manual || inTrial
+  get<HTMLButtonElement>('#compare').disabled = inTrial || (manual && phase !== 'finished')
+  get('#compare').title = t(manual && phase !== 'finished' ? 'Stop a manual run first' : 'Compare controllers')
   last = performance.now()
   lag = 0
-}
-
-function clearRun() {
-  runSeed = sim.settings.seed
-  last = performance.now()
-  lag = 0
-  records = []
-  sample()
   readout()
 }
-function restart() {
-  sim.reset()
-  clearRun()
-  toast('Simulation restarted')
+
+function configureDuration(seconds: number | null) {
+  manual = seconds === null
+  if (seconds !== null) lastDuration = seconds
+  duration.value = manual ? '' : String(lastDuration)
+  duration.placeholder = t('Manual')
+  duration.disabled = manual
+  get('#unlimited').setAttribute('aria-pressed', String(manual))
 }
-function fresh(reset: boolean, image = reset ? view.photo : undefined) {
-  sim = new TrafficSimulation(road, reset ? {} : { ...sim.settings, speedLimit: scenarios[road].limit })
-  if (reset) {
-    policy = 'fixed'
-    get('[data-rate="1"]').click()
-    if (!get('[data-mode=day]').matches('[aria-pressed=true]')) lighting('day')
-    toast('Default settings restored')
+
+function updateURL(write = true) {
+  const next = presetURL(url, road, sim.settings, policy, manual ? null : lastDuration)
+  if (policy === 'custom' && userPolicy) next.searchParams.delete('controller')
+  if (write && url.href !== next.href) {
+    url = next
+    history.replaceState(null, '', url)
   }
+  const language = get<HTMLAnchorElement>('#language')
+  const translated = new URL(next)
+  language.hreflang = spanish ? 'en' : 'es'
+  translated.searchParams.set('lang', language.hreflang)
+  language.href = translated.href
+}
+
+function resetTrial(resetEngine = true, writeURL = true) {
+  if (resetEngine) sim.reset()
+  panel.clear()
+  records = []
+  lastSample = -1
+  seed.value = String(sim.settings.seed)
+  get('#model span').textContent = t(profiles[sim.settings.model][0])
+  selectOption('#models', sim.settings.model)
+  updateURL(writeURL)
+  setPhase('ready')
+}
+
+function fresh(config: Partial<Settings>, image?: HTMLImageElement) {
+  sim = new TrafficSimulation(road, config)
   if (policy === 'wave' && sim.network.scenario.site) policy = 'fixed'
   pickPolicy(policy)
   view.change(sim, image)
   locationInfo()
-  seed.value = String(sim.settings.seed)
   for (const key of Object.keys(sliders) as SliderKey[]) updateSlider(key)
-  clearRun()
+  resetTrial(false)
 }
-on('#reset', () => fresh(true))
-on('#restart', restart)
-on('#run', () => play(!playing))
+
+async function reuse(run: Result) {
+  const version = ++request
+  try {
+    const image = scenarios[run.scenario].site ? await loadPhoto(run.scenario) : undefined
+    if (version !== request || locked()) return
+    policy = run.policy
+    if (policy === 'custom' && run.customName !== (userPolicy?.name ?? '')) {
+      policy = 'fixed'
+      toast('Custom controller unavailable. Loaded traffic with fixed time.')
+    }
+    road = run.scenario
+    configureDuration(run.metrics.time)
+    fresh(run.settings, image)
+    document.body.classList.remove('show-panel')
+  } catch (error) {
+    console.error(error)
+    toast('Could not load the aerial photograph. Try again.')
+  }
+}
+
+function validInputs() {
+  if (!seed.validity.valid || (!manual && !duration.validity.valid)) {
+    document.body.classList.remove('expanded', 'hide-panel')
+    if (innerWidth <= 970) document.body.classList.add('show-panel')
+    const bad = seed.validity.valid ? duration : seed
+    bad.focus()
+    bad.reportValidity()
+    return false
+  }
+  sim.settings.seed = seed.valueAsNumber
+  if (!manual) lastDuration = duration.valueAsNumber
+  return true
+}
+
+seed.onchange = () => {
+  if (!locked() && seed.validity.valid) {
+    sim.settings.seed = seed.valueAsNumber
+    resetTrial()
+  }
+}
+duration.onchange = () => {
+  if (locked() || !duration.validity.valid) return
+  lastDuration = duration.valueAsNumber
+  if (phase === 'finished') resetTrial()
+  else updateURL()
+  readout()
+}
+on('#unlimited', () => {
+  configureDuration(manual ? lastDuration : null)
+  resetTrial()
+})
+on('#randomize', () => {
+  sim.settings.seed = crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff
+  resetTrial()
+})
+on('#reset', () => {
+  policy = 'fixed'
+  configureDuration(300)
+  get('[data-rate="1"]').click()
+  if (!get('[data-mode=day]').matches('[aria-pressed=true]')) lighting('day')
+  fresh({}, view.photo)
+  toast('Default settings restored')
+})
+on('#restart', () => resetTrial())
+on('#compare', () => {
+  if (!validInputs()) return
+  panel.compare(phase === 'finished' ? sim.time : lastDuration)
+})
+
+function sample() {
+  if (sim.ticks === lastSample) return
+  const {header, line} = csvRow(currentResult(), sim.observe())
+  if (!records.length) records.push(header)
+  records.push(line)
+  lastSample = sim.ticks
+}
+
+on('#download', () => {
+  const data = records.slice()
+  if (sim.ticks !== lastSample) {
+    const {header, line} = csvRow(currentResult(), sim.observe())
+    if (!data.length) data.push(header)
+    data.push(line)
+  }
+  download([road, sim.settings.model, sim.settings.seed, policy, 'timeline'].join('-'), data.join('\r\n'))
+})
+
+function begin(paused = false) {
+  if (locked() || !validInputs()) return false
+  ++request
+  closeMenus()
+  endTick = manual ? Infinity : durationTicks(lastDuration)
+  resetTrial()
+  try {
+    if (policy === 'custom') userPolicy?.reset?.()
+  } catch (error) {
+    controllerError(error)
+    return false
+  }
+  sample()
+  setPhase(paused ? 'paused' : 'running')
+  document.body.classList.remove('show-panel')
+  return true
+}
+
+function finish(stopped: boolean) {
+  if (!locked()) return
+  if (sim.ticks === 0) { resetTrial(); return }
+  sample()
+  setPhase('finished')
+  panel.finish(currentResult(stopped))
+}
+
+function controllerError(error: unknown) {
+  console.error(error)
+  pickPolicy('fixed')
+  resetTrial()
+  toast('Controller error. Run discarded and fixed time restored.')
+}
+
+function advance(ticks: number) {
+  try {
+    const done = advanceTrial(sim, endTick, ticks, () => { if (sim.ticks % HZ === 0) sample() })
+    if (done) finish(false)
+  } catch (error) {
+    controllerError(error)
+  }
+}
+
+function toggleRun() {
+  if (!locked()) begin()
+  else setPhase(phase === 'running' ? 'paused' : 'running')
+}
+on('#run', toggleRun)
+on('#stop', () => finish(true))
 on('#step', () => {
-  play(false)
-  for (let count = 0; count < HZ; count++) if (!tick()) break
+  if (!locked() && !begin(true)) return
+  setPhase('paused')
+  advance(HZ)
   readout()
 })
 
 const shortcuts: Record<string, () => void> = {
-  ' ': () => play(!playing), r: restart, '.': () => get('#step').click(), f: expand,
+  ' ': toggleRun, r: () => get('#restart').click(), '.': () => get('#step').click(), f: expand,
   '+': () => view.zoom(1.3), '=': () => view.zoom(1.3), '-': () => view.zoom(1/1.3),
   '0': () => view.home(), c: togglePanel, '?': () => get('#help').click(),
 }
@@ -349,21 +511,16 @@ document.addEventListener('keydown', event => {
     else if (document.body.classList.contains('expanded')) expand()
     return
   }
-  if (key === ' ' && (event.target as Element).matches('button:focus-visible,input[type=checkbox]')) return
+  if ((event.target as Element).matches('input, select') || (key === ' ' && (event.target as Element).matches('button:focus-visible'))) return
   if (key >= '1' && Number(key) <= sim.signals.length && key.length === 1) view.select(Number(key) - 1)
   if (!shortcuts[key]) return
   event.preventDefault()
   shortcuts[key]()
 })
 
-function clock(time: number) {
-  return [Math.floor(time / 3600), Math.floor(time / 60) % 60, Math.floor(time) % 60]
-    .map(value => String(value).padStart(2, '0')).join(':')
-}
-
 function readout() {
   const m = sim.metrics()
-  get('time').textContent = clock(m.time)
+  get('time').textContent = clock(m.time, phase === 'finished' || phase === 'paused')
   get('#active').textContent = String(m.active)
   get('#speed').textContent = m.meanSpeed.toFixed(1)
   get('#wait').textContent = m.meanWait.toFixed(1)
@@ -379,53 +536,20 @@ function readout() {
     get('#phase').textContent = (j.stage === 'clearance' ? t('All red') : street(j.axis) + ' · ' + t(j.stage)) +
       ' · ' + j.elapsed.toFixed(1) + ' s'
   }
-  if (analytics.open) {
-    get('#summary').textContent = scenarios[road].name + ' · ' + t(policies[policy][0]) + ' · ' + clock(m.time)
-    const rows = { 'Active vehicles': m.active, 'Stopped vehicles': m.stopped, 'Completed trips': m.completed,
-      'Blocked arrivals': m.blocked, 'Total stopped time': m.stoppedSeconds.toFixed(1) + (spanish ? ' veh·s' : ' vehicle-s'),
-      'Average speed': m.meanSpeed.toFixed(2) + ' km/h', 'Average wait': m.meanWait.toFixed(2) + ' s' }
-    get('#report').innerHTML = Object.entries(rows).map(([k, v]) => '<div>' + t(k) + '<b>' + v + '</b></div>').join('')
-  }
-}
-
-const columns = 'seconds,scenario,controller,seed,density,speed_limit_kmh,side_pct,heavy_pct,turn_pct,variation_pct,headway_s,avenue_s,cross_s,yellow_s,active,stopped,mean_speed_kmh,mean_wait_s,completed,admitted,blocked,stopped_vehicle_s'
-let records: string[] = []
-function sample() {
-  const m = sim.metrics(), s = sim.settings
-  records.push([m.time, road, policy, runSeed, s.density, s.speedLimit, s.sideDemand, s.heavy, s.turns, s.variation,
-    s.headway, s.avenueGreen, s.crossGreen, s.yellow, m.active, m.stopped, m.meanSpeed.toFixed(3), m.meanWait.toFixed(3),
-    m.completed, m.admitted, m.blocked, m.stoppedSeconds,
-    ...sim.observe().map(j => j.avenue.queued + j.cross.queued)].join(','))
-}
-on('#download', () => {
-  const a = document.createElement('a')
-  const header = [columns, ...sim.signals.map((_, i) => 'j' + (i + 1) + '_queue')].join(',')
-  a.href = URL.createObjectURL(new Blob([[header, ...records].join('\n')], {type: 'text/csv'}))
-  a.download = 'smart-traffic-' + road + '-' + policy + '.csv'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-})
-
-function tick() {
-  try {
-    sim.step()
-  } catch (error) {
-    console.error(error)
-    pickPolicy('fixed')
-    play(false)
-    toast('Controller error. Paused and restored fixed time.')
-    return false
-  }
-  if (Number.isInteger(sim.time)) sample()
-  return true
+  get('#limit').textContent = manual ? ' / ∞' : ' / ' + clock(lastDuration, true)
+  get('#progress').style.width = Math.min(100, 100 * sim.time / lastDuration) + '%'
+  get('#main-count').textContent = String(m.byRoad[0].vehicles)
+  get('#side-count').textContent = String(m.byRoad.slice(1).reduce((total, r) => total + r.vehicles, 0))
+  panel.live()
 }
 
 function frame(now: number) {
-  if (playing) {
+  if (phase === 'running') {
     lag += Math.max(0, Math.min(0.25, (now - last) / 1000)) * rate
-    while (lag >= DT) {
-      lag -= DT
-      tick()
+    const ticks = Math.floor(lag / DT)
+    if (ticks > 0) {
+      lag -= ticks * DT
+      advance(ticks)
     }
   }
   last = now
@@ -433,23 +557,29 @@ function frame(now: number) {
     readout()
     lastReadout = now
   }
-  view.draw(playing ? lag / DT : 1)
+  view.draw(phase === 'running' ? lag / DT : 1)
   requestAnimationFrame(frame)
 }
 
 const api = {
   scenario: () => road,
-  registerController(fn: Controller) {
+  registerController(fn: Controller, options: {reset?: () => void, name?: string} = {}) {
     if (typeof fn !== 'function') throw new TypeError('Supply a synchronous controller function.')
-    userPolicy = fn
+    if (locked() && sim.ticks) throw new Error('Stop or reset the current trial before replacing its controller.')
+    userPolicy = {fn, name: options.name?.trim().slice(0, 64) || 'Custom', reset: options.reset}
     pickPolicy('custom')
+    resetTrial()
   },
   observe: () => sim.observe(),
   metrics: () => sim.metrics(),
-  reset: restart,
-  pause: () => play(false),
-  resume: () => play(true),
+  history: panel.history,
+  settings: () => ({...sim.settings}),
+  reset: () => resetTrial(),
+  pause: () => { if (phase === 'running') setPhase('paused') },
+  resume: () => { if (phase === 'paused') setPhase('running'); else if (!locked()) begin() },
+  stop: () => finish(true),
 }
 Object.assign(window, { smartTraffic: api })
-clearRun()
+configureDuration(preset.seconds)
+resetTrial(false, false)
 requestAnimationFrame(frame)

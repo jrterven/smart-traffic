@@ -57,6 +57,14 @@ export const actuated: Controller = s => {
   return s.axis
 }
 
+// Favor the larger accumulated detector wait, with hysteresis and a service cap.
+export const waitPriority: Controller = s => {
+  const other = opposite(s.axis)
+  if (!s[other].approaching) return s.axis
+  if (s.elapsed >= 35 || s[other].wait > s[s.axis].wait + 10) return other
+  return s.axis
+}
+
 export const wave: Controller = s => {
   const { avenueGreen, crossGreen, yellow } = s.timing
   const cycle = avenueGreen + crossGreen + 2 * (yellow + ALL_RED)

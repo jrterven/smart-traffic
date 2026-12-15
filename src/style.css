@@ -42,7 +42,7 @@ svg.lucide { stroke-width: 1.8 }
 .bar { width: 1px; height: 24px; background: #ffffff26; flex-shrink: 0 }
 .icon-button { width: 36px; height: 36px; border-radius: 8px; color: #c9cdd3; flex-shrink: 0 }
 .icon-button:hover, #reset:hover, #scenario:hover { color: #fff; background: #ffffff0f }
-header, .brand, .time, nav, .panel-title, h3, .dialog-title, .seed, .dialog-buttons { display: flex; align-items: center }
+header, .brand, .time, nav, .panel-title, h3, .dialog-title, .dialog-buttons { display: flex; align-items: center }
 header { position: relative; z-index: 5; background: #14161a; height: var(--header); border-bottom: 1px solid var(--edge); padding: 0 22px; gap: 19px }
 .brand { gap: 11px; margin-right: 5px; flex-shrink: 0; white-space: nowrap }
 h1 { font-size: 20px; font-weight: 700; letter-spacing: -.9px }
@@ -102,8 +102,7 @@ input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px #61e8b71a 
 .popover small { display: block; color: var(--muted); margin-top: 5px; font-size: 11.5px; line-height: 1.4; font-weight: 430 }
 .popover button[aria-pressed=true] { color: var(--accent); background: #62e9b512 }
 .popover button[aria-pressed=true]::after { content: '✓'; margin-left: auto }
-#policies { width: 100% }
-#policies.up { bottom: calc(100% + 8px); top: auto }
+#policies.up, #models.up { bottom: calc(100% + 8px); top: auto }
 #layers { left: auto; right: 0; width: 208px; padding: 7px }
 #layers strong { display: block; padding: 10px; font-size: 14px }
 #layers label { display: flex; justify-content: space-between; padding: 10px; gap: 14px; font-size: 13px; border-radius: 6px; cursor: pointer }
@@ -143,7 +142,7 @@ canvas { touch-action: none; cursor: grab; background: #414449 }
 .compass { display: flex; align-items: end; left: var(--inset); bottom: var(--inset); gap: 12px; filter: drop-shadow(0px 1px 2.5px #000) }
 .north { display: flex; align-items: center; flex-direction: column; font-weight: 700; font-size: 12px; gap: 3px }
 #scale { border: solid #fff; border-width: 0 2px 2px; border-top: 0; font-size: 11px; font-weight: 600; height: 6px; line-height: 0; text-align: center; margin-bottom: 2px; white-space: nowrap; text-indent: 0; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 9px }
-#inspect { top: calc(var(--inset) + 94px); left: var(--inset); width: 243px; padding: 11px 16px 16px; font-size: 13px }
+#inspect { top: calc(var(--inset) + 132px); left: var(--inset); width: 243px; padding: 11px 16px 16px; font-size: 13px }
 #inspect > div { display: flex; align-items: center; gap: 9px; line-height: 2.1 }
 #inspect button { margin-left: auto; margin-right: -10px; width: 32px; height: 32px }
 #inspect b { margin-left: auto; font-weight: 500 }
@@ -157,10 +156,9 @@ dialog::backdrop { background: #03050891; backdrop-filter: blur(4px) }
 .dialog-title button { margin-right: -8px }
 dialog p, #report, .shortcuts { color: #bfc3cb; font-size: 13px; line-height: 1.6; margin-bottom: 16px }
 dialog [data-slider] { margin: 18px 0 }
-.seed, .shortcuts > div, #report > div { display: flex; align-items: center; justify-content: space-between; font-size: 13px }
+.shortcuts > div, #report > div { display: flex; align-items: center; justify-content: space-between; font-size: 13px }
 .shortcuts > div, #report > div { padding: 8px 0; border-bottom: 1px solid var(--edge) }
-kbd, .seed input { background: #13161a; padding: 3px 8px; border: 1px solid var(--edge); border-radius: 6px; color: #fff }
-.seed input { width: 125px; padding: 8px }
+kbd { background: #13161a; padding: 3px 8px; border: 1px solid var(--edge); border-radius: 6px; color: #fff }
 .dialog-buttons { margin-top: 22px; justify-content: end; gap: 8px }
 .primary, .primary svg { color: #12231e; font-weight: 620; background: var(--accent) }
 dialog a { color: var(--accent); font-size: 13px }
@@ -220,12 +218,11 @@ header .menu-anchor { min-width: 0 }
   .metrics small { font-size: 10px }
   .hud.icon-button, .zoom .icon-button { width: 36px; height: 36px }
   .map-tools { gap: 6px }
-  #inspect { top: 82px }
   .zoom { bottom: 85px; gap: 6px }
   .zoom .hud.icon-button { width: 38px }
   .playback { padding: 7px 9px; gap: 3px; bottom: max(14px, env(safe-area-inset-bottom)) }
   .playback .bar { margin: 0 4px }
-  .rates button { font-size: 12px; min-width: 32px; padding: 0 6px }
+  .rates button { font-size: 12px; min-width: 29px; padding: 0 5px }
   #run { height: 39px; width: 39px }
   .compass { bottom: 85px }
   #guide { max-height: 85vh }
@@ -305,3 +302,164 @@ header .menu-anchor { min-width: 0 }
 @media (max-width: 375px) {
   .metrics > span { padding: 0 9px }
 }
+
+/* Trial setup and playback */
+button:disabled, input:disabled { cursor: default }
+button:disabled:active { transform: none }
+#results, #compare {
+  font-size: 12.5px; font-weight: 590; gap: 6px; padding: 7px 10px;
+  color: var(--accent); background: #61e8b714; white-space: nowrap;
+}
+#results svg, #compare svg { width: 16px; height: 16px }
+#results:hover, #compare:enabled:hover, .trial-inputs button:enabled:hover { background: #61e8b723 }
+#limit { color: var(--muted); margin-left: 6px; font: 500 12px 'JetBrains Mono', monospace }
+#progress { height: 3px; top: 0; left: 0; background: var(--accent); pointer-events: none }
+#compare { margin-left: auto; padding: 5px 8px; font-size: 12px }
+#models, #policies { width: 100%; max-height: min(52dvh, 420px); overflow-y: auto; scrollbar-width: thin }
+#models button { padding: 9px 10px }
+#model svg:first-child { color: var(--accent) }
+.trial-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.trial-inputs label { display: block; color: #ced2da; font-size: 12.5px; margin-bottom: 7px }
+.trial-inputs > div { min-width: 0 }
+.trial-inputs > div > div { display: flex; align-items: center; gap: 2px; background: #101215; border: 1px solid #393c42; border-radius: 8px; padding: 3px }
+.trial-inputs > div > div:focus-within { border-color: var(--accent) }
+.trial-inputs input { width: 100%; min-width: 0; height: 30px; border: 0; padding: 0 0 0 7px; background: none; outline: 0; font-size: 13px; font-variant-numeric: tabular-nums; appearance: textfield }
+.trial-inputs input::-webkit-inner-spin-button, .trial-inputs input::-webkit-outer-spin-button { appearance: none }
+.trial-inputs input:invalid { color: #ffaca0 }
+.trial-inputs button { flex-shrink: 0; width: 29px; height: 29px; border-radius: 5px; color: #bcc3cc }
+.trial-inputs button[aria-pressed=true] { background: #61e8b721; color: var(--accent) }
+.trial-inputs svg { width: 16px; height: 16px }
+#lock-note { font-size: 12px; line-height: 1.4; color: var(--accent) }
+.in-trial .experiment button, .in-trial #reset, #compare:disabled, .in-trial .experiment input { opacity: .68 }
+.in-trial #scenario svg:last-child, .in-trial #restart { display: none }
+.playback { white-space: nowrap }
+#run { font-weight: 650; font-size: 14px }
+body:not(.in-trial) #run { width: auto; padding: 0 19px; gap: 7px; border-radius: 24px }
+#stop { height: 39px; background: #ff71671a; color: #ff978d; padding: 0 13px; font-size: 13px; gap: 7px; border-radius: 20px }
+#stop:hover { background: #ff71672b }
+#stop svg, body:not(.in-trial) #run svg { width: 15px; height: 15px; fill: currentColor }
+#stop svg { width: 12px; height: 12px }
+#stats { width: 381px; display: grid; grid-template-columns: auto auto auto; justify-content: stretch; padding-bottom: 0 }
+#stats #counts {
+  display: flex; grid-column: 1 / -1; align-items: center; gap: 13px;
+  padding: 11px 17px; border-left: 0; border-top: 1px solid #ffffff20;
+  margin-top: 13px; font-size: 12px; color: #d5d8dc; min-width: 0;
+}
+#counts > span { display: flex; align-items: center; gap: 7px; min-width: 0 }
+#counts > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#counts b { font-size: 14px; font-weight: 620; color: var(--accent); letter-spacing: 0 }
+#counts svg { width: 15px; height: 15px; color: var(--accent) }
+#counts > svg { margin-left: auto; color: #adb3bd }
+@media (min-height: 836px) {
+  aside section { padding-block: clamp(15px, 1.95vh, 22px); gap: clamp(13px, 1.75vh, 21px) }
+}
+@media (max-width: 1190px) {
+  #limit, #results span { display: none }
+  #results { padding: 9px }
+  #stats { width: 342px }
+}
+@media (min-width: 971px) and (max-width: 1100px) {
+  header { padding: 0 15px; gap: 10px }
+  #aerial span { display: none }
+  #aerial { width: 42px; padding: 0 }
+}
+@media (max-width: 840px) {
+  #status, .time .bar, .time svg { display: none }
+  #results { margin-right: 4px }
+}
+@media (max-width: 640px), (max-height: 510px) {
+  #stats { width: min(303px, calc(100vw - 75px)) }
+  #stats #counts { padding: 9px 12px; margin-top: 9px; gap: 9px; font-size: 11px }
+  #counts b { font-size: 12px }
+  #counts > span { gap: 5px }
+  #counts > span svg { display: none }
+  #stats > span:not(#counts) { padding: 0 9px }
+  #inspect { top: 116px }
+  #run { font-size: 13px }
+  body:not(.in-trial) #run { padding: 0 13px; gap: 5px }
+  #stop { padding: 0 10px; height: 36px; font-size: 12px }
+  .playback { gap: 2px; padding: 7px }
+}
+@media (max-width: 470px) {
+  header { gap: 8px }
+  #results, #toggle { width: 33px; height: 33px; padding: 0 }
+  #results { margin-right: 2px }
+  #scenario b { font-size: 11.5px }
+  .time { padding-left: 6px }
+  time { font-size: 11px }
+  .rates [data-rate="0.5"] { display: none }
+  .playback .bar { margin: 0 2px }
+  .playback .icon-button:not(#run) { width: 30px }
+  .trial-inputs input { font-size: 16px }
+}
+@media (max-width: 374px) {
+  #stats #counts > svg { display: none }
+  #stats > span:not(#counts) { padding: 0 6px }
+  .playback .bar, #stop span { display: none }
+  #stop { width: 35px }
+  body:not(.in-trial) #run { padding: 0 11px }
+}
+
+/* Comparisons use a common simulated horizon and arrival stream. */
+#analytics { width: min(790px, 95vw); font-variant-numeric: tabular-nums; scrollbar-width: thin; background: #191c21 }
+#analytics h2 { font-size: 21px }
+#analytics h3 { margin-bottom: 8px }
+#analytics p { font-size: 12px; line-height: 1.5; margin-bottom: 11px; color: var(--muted) }
+#analytics section { margin-top: 20px }
+#analytics .dialog-buttons { flex-wrap: wrap; margin-top: 15px }
+#analytics .action { font-size: 12.5px; height: 37px; gap: 6px }
+#analytics .action svg { width: 16px; height: 16px }
+#analytics .primary svg { background: transparent }
+.history-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 6px }
+#history { width: 100%; font: inherit; font-size: 13px; font-weight: 520; background: #23272e; color: #fff; padding: 9px 10px; border: 1px solid #41464e; border-radius: 8px; text-overflow: ellipsis; cursor: pointer }
+#analytics #summary { margin: 10px 0 14px; color: #c1c8d2 }
+#headline { display: grid; grid-template-columns: repeat(4, 1fr); padding: 15px 0; border: 1px solid var(--edge); border-radius: 11px; background: #111418 }
+#headline div { padding: 0 16px; font-size: 12px; color: #bfc5ce }
+#headline div + div { border-left: 1px solid var(--edge) }
+#headline b { font-size: 24px; font-weight: 600; letter-spacing: -.8px; display: block; color: white; margin-top: 4px }
+#headline div:first-child b { color: var(--accent) }
+.scroll-table { overflow-x: auto; scrollbar-width: thin; border-radius: 8px }
+#analytics table { border-collapse: collapse; font-size: 13px; text-align: right; width: 100%; background: #14171b }
+#analytics th, #analytics td { padding: 9px 12px; border-bottom: 1px solid var(--edge) }
+#analytics th { font-size: 11.5px; font-weight: 520; color: var(--muted); background: #282b31 }
+#analytics th:first-child, #analytics td:first-child { text-align: left; position: sticky; left: 0 }
+#analytics td:first-child { background: #16191d }
+#analytics tr.selected td { background: #1d332f }
+#analytics tr.selected td:first-child { box-shadow: inset 3px 0 var(--accent) }
+#ranking button { display: flex; flex-direction: column; gap: 2px; text-align: left; align-items: start; font-size: 12.5px; border-radius: 3px; min-width: 106px; overflow-wrap: anywhere }
+#ranking button small { color: #a6afb8; font-size: 10px }
+#ranking button:hover, #ranking .selected button, .gain { color: var(--accent) }
+.loss { color: #ffa597 }
+#roads-report > div { display: grid; grid-template-columns: minmax(140px, 27%) 1fr 50px; align-items: center; gap: 10px; font-size: 12.5px; padding: 5px 0; color: #dce1e8 }
+#roads-report span + span { height: 7px; border-radius: 6px; background: #31363f; overflow: hidden }
+#roads-report i { display: block; height: 100%; background: #88b1f8; border-radius: inherit }
+#roads-report > div:first-child i { background: var(--accent) }
+#roads-report b { text-align: right; font-size: 14px }
+#analytics #count-note { margin: 6px 0 8px }
+#analytics details { padding: 12px 0; margin-top: 13px; border-block: 1px solid #34383e }
+#analytics summary { cursor: pointer; color: #d4d9e1; font-size: 13px; font-weight: 540 }
+#report { margin-top: 6px }
+#report b { color: #f8f9fa; font-weight: 530; text-align: right }
+#storage-note { display: block; color: #fbb970; margin: 12px 0 }
+#calculating { padding: 16px 0; text-align: center }
+#calculating progress { display: block; width: 90%; margin: 16px auto; accent-color: var(--accent) }
+@media (min-width: 641px) and (min-height: 511px) {
+  #stats > span:not(#counts) { padding: 0 14px }
+  .caption { white-space: nowrap }
+}
+@media (max-width: 760px) {
+  #analytics { padding: 16px }
+  #headline { grid-template-columns: 1fr 1fr; gap: 15px 0 }
+  #headline div:nth-child(3) { border-left: 0 }
+  #headline div { padding: 0 9px; font-size: 11px }
+  #headline b { font-size: 21px }
+  #analytics .dialog-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
+  #analytics .action { padding: 0 6px; font-size: 12px }
+  #analytics th, #analytics td { padding: 8px; font-size: 12px }
+  #analytics th { font-size: 11px }
+  #ranking button { min-width: 87px; font-size: 12px }
+  #roads-report > div { grid-template-columns: minmax(100px, 42%) 1fr 40px }
+  #report > div { gap: 10px; font-size: 12px }
+}
+#replay { font-size: 12px; gap: 5px }
+#replay svg { width: 15px; height: 15px }

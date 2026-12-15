@@ -3,6 +3,8 @@ import type { Axis, Lane, Network, ScenarioId, Stop, Turn } from './network.ts'
 import { advance, DT, fixed, HZ, light } from './signals.ts'
 import type { Controller, Detector, JunctionState, Signal, Timings } from './signals.ts'
 import { randomStream } from './random.ts'
+import { arrivalGap, demandMultiplier, trafficModels } from './demand.ts'
+import type { TrafficModel } from './demand.ts'
 
 export interface Settings extends Timings {
   density: number
@@ -13,10 +15,11 @@ export interface Settings extends Timings {
   turns: number
   variation: number
   seed: number
+  model: TrafficModel
 }
 export const defaults: Settings = {
   density: 60, speedLimit: 50, sideDemand: 55, heavy: 12, headway: 1.4,
-  turns: 25, variation: 12, seed: 42, avenueGreen: 26, crossGreen: 18, yellow: 3,
+  turns: 25, variation: 12, seed: 42, model: 'urban', avenueGreen: 26, crossGreen: 18, yellow: 3,
 }
 
 export const models = {
@@ -44,6 +47,7 @@ export interface Vehicle {
   turnAt: number
   passing?: Stop
   turn?: Turn
+  counted?: number
 }
 
 interface Source {
@@ -59,6 +63,7 @@ const front = (v: Vehicle) => v.position + v.length / 2
 const arcEnd = (t: Turn) => t.start + t.radius * Math.PI / 2
 
 export class TrafficSimulation {
+  readonly scenario: ScenarioId
   network: Network
   settings: Settings
   controller: Controller
@@ -69,11 +74,17 @@ export class TrafficSimulation {
   private blocked = 0
   private stoppedTicks = 0
   private tick = 0
+  private passed = 0
+  private crossings = 0
+  private avenueVehicles = 0
+  private junctionCounts: { id: number, avenue: number, cross: number }[] = []
+  private demandHash = 0
   private serial = 0
   private sources: Source[] = []
   private groups: Vehicle[][] = []
 
   constructor(id: ScenarioId = 'central', settings: Partial<Settings> = {}, controller: Controller = fixed) {
+    this.scenario = id
     this.network = network(id)
     this.settings = { ...defaults, speedLimit: this.network.scenario.limit, ...settings }
     this.controller = controller
@@ -81,18 +92,23 @@ export class TrafficSimulation {
   }
 
   get time() { return this.tick / HZ }
+  get ticks() { return this.tick }
 
   // Warm up with the same fixed plan for every policy. Trial metrics start at t=0.
   reset(seed = this.settings.seed, warmup = 48) {
     if (!Number.isFinite(warmup) || !Number.isInteger(seed)) throw new RangeError('Invalid warmup or seed')
+    if (!trafficModels.includes(this.settings.model)) throw new RangeError('Unknown traffic model')
     this.settings.seed = seed
     this.tick = -Math.round(Math.max(0, warmup) * HZ)
     this.serial = 0
+    this.passed = this.crossings = this.avenueVehicles = 0
+    this.demandHash = 0x811c9dc5
+    this.junctionCounts = this.network.junctions.map(({id}) => ({id, avenue: 0, cross: 0}))
     this.vehicles = []
     this.groups = this.network.lanes.map(() => [])
     this.sources = this.network.lanes.filter(l => l.source).map(lane => {
       const random = randomStream(seed + Math.imul(lane.id + 1, 0x9e3779b9))
-      return { lane, random, countdown: random() }
+      return { lane, random, countdown: arrivalGap(this.settings.model, random(), true) }
     })
     this.signals = this.network.junctions.map(({ id }) => ({
       axis: id % 2 === 0 ? 'avenue' : 'cross', stage: 'green', ticks: [9, 5, 19, 13][id] * HZ,
@@ -129,6 +145,18 @@ export class TrafficSimulation {
     return states
   }
 
+  throughput() {
+    const {site, name} = this.network.scenario
+    const byJunction = this.junctionCounts.map(counts => ({...counts}))
+    const byRoad = [{
+      name: site?.avenue.name ?? name, vehicles: this.avenueVehicles,
+      crossings: byJunction.reduce((sum, j) => sum + j.avenue, 0),
+    }, ...byJunction.map(j => ({
+      name: site?.cross.name ?? 'Cross street J' + (j.id + 1), vehicles: j.cross, crossings: j.cross,
+    }))]
+    return { passed: this.passed, crossings: this.crossings, byRoad, byJunction }
+  }
+
   metrics() {
     const active = this.vehicles.length
     let speed = 0, wait = 0, stopped = 0
@@ -139,15 +167,17 @@ export class TrafficSimulation {
     }
     return { time: this.time, active, stopped, meanSpeed: speed * 3.6 / (active || 1),
       meanWait: wait / (active || 1), completed: this.completed, admitted: this.admitted,
-      blocked: this.blocked, stoppedSeconds: this.stoppedTicks / HZ }
+      blocked: this.blocked, stoppedSeconds: this.stoppedTicks / HZ,
+      offered: this.admitted + this.blocked, demandId: (this.demandHash >>> 0).toString(16).padStart(8, '0'),
+      ...this.throughput() }
   }
 
   step(actions?: readonly Axis[]) {
     const states = this.observe()
-    const controller = this.tick < 0 ? fixed : this.controller
-    const requests = states.map((state, i) => actions?.[i] ?? controller({ ...state }))
+    const timing = this.tick < 0 ? defaults : this.settings
+    const requests = states.map((state, i) => this.tick < 0 ? fixed({...state, timing}) : actions?.[i] ?? this.controller(state))
     if (requests.some(a => a !== 'avenue' && a !== 'cross')) throw new TypeError('Expected avenue or cross.')
-    this.signals.forEach((s, i) => advance(s, requests[i], this.settings, states[i].occupied))
+    this.signals.forEach((s, i) => advance(s, requests[i], timing, states[i].occupied))
     for (const group of this.groups) group.length = 0
     for (const v of this.vehicles) this.groups[v.lane.id].push(v)
     for (const group of this.groups) group.sort((a, b) => b.position - a.position)
@@ -182,18 +212,29 @@ export class TrafficSimulation {
 
   private spawn(source: Source) {
     const { lane, random } = source
-    const { density, sideDemand, heavy, turns, variation, speedLimit } = this.settings
+    const { density, sideDemand, model } = this.settings
     const rate = density * 11.5 * (lane.axis === 'cross' ? sideDemand / 100 : 1)
-    source.countdown -= rate * DT / 3600
-    if (source.countdown > 0 || rate <= 0) return
+    if (rate <= 0 || !Number.isFinite(rate)) return
+    source.countdown -= rate * demandMultiplier(model, lane, this.time) * DT / 3600
+    while (source.countdown <= 0) {
+      source.countdown += arrivalGap(model, random())
+      this.offer(lane, random)
+    }
+  }
+
+  private offer(lane: Lane, random: () => number) {
+    const { heavy, turns, variation, speedLimit } = this.settings
     // Always draw the same random numbers, even when an entrance is blocked.
-    source.countdown += 0.37 - 0.63 * Math.log(1 - random())
     const weight = random(), type = random()
     const kind: Kind = weight < heavy / 100 ? (type < 0.38 ? 'bus' : 'truck')
       : type < 0.6 ? 'car' : type < 0.9 ? 'suv' : 'van'
     const factor = 1 + (random() * 2 - 1) * variation / 100
     const paint = random()
     const turnAt = lane.stops.map(s => s.mustTurn || (random() < turns / 100 && !!s.turn)).indexOf(true)
+    // A diagnostic checksum of offered traffic, independent of admissions.
+    for (const part of [this.tick, lane.id, models[kind].length * 100, factor * 1e6, paint * 2 ** 32, turnAt]) {
+      this.demandHash = Math.imul(this.demandHash ^ part, 0x01000193)
+    }
     const group = this.groups[lane.id]
     const tail = group.at(-1)
     const position = -lane.end
@@ -283,6 +324,16 @@ export class TrafficSimulation {
       this.stoppedTicks++
     }
     if (stop && !v.passing && front(v) >= stop.at) {
+      if (this.tick >= 0) {
+        // Count on entry, before a turn can transfer the vehicle to another road.
+        const axis = v.lane.axis
+        this.junctionCounts[stop.id][axis]++
+        this.crossings++
+        if (!v.counted) this.passed++
+        const mask = v.counted ?? 0
+        if (axis === 'avenue' && !(mask & 1)) this.avenueVehicles++
+        v.counted = mask | (axis === 'avenue' ? 1 : 2)
+      }
       v.passing = stop
       v.turn = turning
       v.next++

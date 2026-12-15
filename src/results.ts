@@ -1,0 +1,243 @@
+import { comparableRuns, compare, planKey, sameDemand } from './sim/backtest.ts'
+import type { CustomPolicy, Result } from './sim/backtest.ts'
+import { scenarios } from './sim/network.ts'
+import { comparisonCSV } from './sim/export.ts'
+import { clock, policyLabel, profiles, roadLabel } from './labels.ts'
+import { t, spanish } from './locale.ts'
+import { presetURL } from './preset.ts'
+
+const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const dialog = get<HTMLDialogElement>('analytics')
+const history = get<HTMLSelectElement>('history')
+const storageKey = 'smart-traffic.trials.v1'
+const keep = 50
+const saved: Result[] = []
+let shown: Result | undefined
+let latest: Result | undefined
+let active = false
+let generation = 0
+let busy = false
+
+try {
+  const list: Result[] = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+  for (const item of list.slice(0, keep)) {
+    if (Object.hasOwn(scenarios, item.scenario) && Object.hasOwn(profiles, item.settings.model) &&
+      Array.isArray(item.metrics.byRoad) && Array.isArray(item.metrics.byJunction) && item.metrics.time > 0) saved.push(item)
+  }
+} catch {
+  get('storage-note').hidden = false
+}
+
+function save(...runs: Result[]) {
+  saved.unshift(...runs)
+  saved.splice(keep)
+  try { localStorage.setItem(storageKey, JSON.stringify(saved)) } catch { get('storage-note').hidden = false }
+}
+
+export function download(name: string, contents: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob(['\uFEFF', contents], {type: 'text/csv;charset=utf-8'}))
+  link.download = 'smart-traffic-' + name + '.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+function label(run: Result) {
+  const s = run.settings
+  return [scenarios[run.scenario].name, policyLabel(run), t(profiles[s.model][0]), s.density + '%',
+    t('Seed') + ' ' + run.settings.seed, clock(run.metrics.time, true)].join(' · ')
+}
+
+function element(tag: string, text = '') {
+  const node = document.createElement(tag)
+  node.textContent = text
+  return node
+}
+
+function table(id: string, headers: string[], rows: (string | number | HTMLElement)[][], highlight = -1) {
+  const root = get(id)
+  root.replaceChildren()
+  const head = element('thead'), row = element('tr')
+  for (const header of headers) row.append(element('th', header))
+  head.append(row)
+  const body = element('tbody')
+  for (const [index, values] of rows.entries()) {
+    const tr = element('tr')
+    if (index === highlight) tr.className = 'selected'
+    for (const value of values) {
+      const td = element('td')
+      if (value instanceof HTMLElement) td.append(value)
+      else td.textContent = String(value)
+      tr.append(td)
+    }
+    body.append(tr)
+  }
+  root.append(head, body)
+}
+
+function render(run: Result) {
+  const {settings: s, metrics: m} = run
+  const replay = get<HTMLAnchorElement>('replay')
+  replay.hidden = !!run.customName || !shown || m.time > 86400
+  if (!replay.hidden) replay.href = presetURL(new URL(location.href), run.scenario, s, run.policy, m.time).href
+  get('summary').textContent = [t(profiles[s.model][0]), t('Seed') + ' ' + s.seed,
+    t('Density') + ' ' + s.density + '%', clock(m.time, true), policyLabel(run),
+    run.stopped ? t('Stopped manually') : ''].filter(Boolean).join(' · ')
+  get('headline').replaceChildren(...[
+    [t('Vehicles passed'), m.passed], m.byRoad.length > 2 ? [t('Crossings'), m.crossings] : [t('Completed trips'), m.completed],
+    [t('Offered arrivals'), m.offered], [t('Blocked arrivals'), m.blocked],
+  ].map(([name, value]) => {
+    const block = element('div', String(name))
+    block.append(element('b', String(value)))
+    return block
+  }))
+
+  const rows = active || !m.time ? [run] : comparableRuns(run, saved)
+  get('comparison').hidden = rows.length < 2
+  if (rows.length > 1) {
+    const baseline = rows[0]
+    get('baseline').textContent = t('Change in unique vehicles vs.') + ' ' + policyLabel(baseline) +
+      ' · ' + t('Same demand') + ' ' + m.demandId
+    table('ranking', [t('Controller'), t('Unique'), 'Δ', ...m.byRoad.map(r => roadLabel(r.name)), t('Blocked'), t('Stopped (veh·s)')],
+      rows.map(entry => {
+        const delta = entry.metrics.passed - baseline.metrics.passed
+        const button = element('button', policyLabel(entry))
+        const plan = entry.settings
+        const timing = entry.policy === 'fixed' || entry.policy === 'actuated' || entry.policy === 'wave'
+          ? [plan.avenueGreen, plan.crossGreen, plan.yellow].join(' / ') + ' s' : t('Yellow light') + ' ' + plan.yellow + ' s'
+        button.append(element('small', timing))
+        button.onclick = () => select(entry)
+        const change = element('b', entry === baseline ? '—' : (delta > 0 ? '+' : '') + delta)
+        change.className = delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''
+        return [button, entry.metrics.passed, change, ...entry.metrics.byRoad.map(r => r.vehicles), entry.metrics.blocked,
+          Math.round(entry.metrics.stoppedSeconds)]
+      }), rows.indexOf(run))
+  }
+
+  const max = Math.max(1, ...m.byRoad.map(r => r.vehicles))
+  get('roads-report').replaceChildren(...m.byRoad.map(road => {
+    const row = element('div')
+    const track = element('span'), bar = element('i')
+    bar.style.width = road.vehicles * 100 / max + '%'
+    track.append(bar)
+    row.append(element('span', roadLabel(road.name)), track, element('b', String(road.vehicles)))
+    return row
+  }))
+  get('count-note').textContent = t('Counted when the front of a vehicle crosses the stop line, including turns on the incoming road.') +
+    (m.byJunction.length > 1 ? ' ' + t('Each vehicle counts once per road and once overall. A vehicle can cross several stop lines.') : '')
+  get('junction-report').hidden = m.byJunction.length < 2
+  if (m.byJunction.length > 1) {
+    table('junction-report', [t('Junction'), m.byRoad[0].name, t('Cross street'), t('Crossings')],
+      m.byJunction.map(j => ['J' + (j.id + 1), j.avenue, j.cross, j.avenue + j.cross]))
+  }
+
+  const details = {
+    'Active vehicles': m.active, 'Stopped vehicles': m.stopped, 'Completed trips': m.completed,
+    'Admitted arrivals': m.admitted, 'Total stopped time': m.stoppedSeconds.toFixed(1) + (spanish ? ' veh·s' : ' vehicle-s'),
+    'Average speed': m.meanSpeed.toFixed(2) + ' km/h', 'Average wait': m.meanWait.toFixed(2) + ' s',
+    'Speed limit': s.speedLimit + ' km/h', 'Buses and trucks': s.heavy + '%', 'Side street demand': s.sideDemand + '%',
+    'Right turns from curb lane': s.turns + '%', 'Speed variation': s.variation + '%', 'Following time': s.headway + ' s',
+    'Green times / yellow': [s.avenueGreen, s.crossGreen, s.yellow].join(' / ') + ' s',
+    'Demand checksum': m.demandId,
+  }
+  get('report').replaceChildren(...Object.entries(details).map(([name, value]) => {
+    const line = element('div', t(name))
+    line.append(element('b', String(value)))
+    return line
+  }))
+  get('download').hidden = !m.time || (!!shown && (!latest || !sameDemand(latest, run) ||
+    planKey(latest) !== planKey(run) || JSON.stringify(latest.metrics) !== JSON.stringify(m)))
+  get('batch').hidden = active || !m.time
+  get('reuse').hidden = active || !shown
+  get('export').hidden = !m.time
+  get('export').onclick = () => download(run.scenario + '-' + s.model + '-' + s.seed + '-results', comparisonCSV(rows))
+}
+
+function select(chosen?: Result) {
+  shown = chosen
+  history.value = String(chosen ? saved.indexOf(chosen) : -1)
+  if (chosen) render(chosen)
+}
+
+function setBusy(value: boolean) {
+  busy = value
+  get('calculating').hidden = !value
+  get('analysis').hidden = value
+}
+
+export function resultsPanel(options: {
+  current: () => Result
+  locked: () => boolean
+  reuse: (run: Result) => void
+  custom: () => CustomPolicy | undefined
+  notify: (message: string) => void
+}) {
+  function open(chosen?: Result) {
+    setBusy(false)
+    active = options.locked()
+    history.replaceChildren(...saved.map((run, i) => new Option((i + 1) + ' · ' + label(run), String(i))))
+    if (!latest) history.prepend(new Option(t('Current run') + ' · ' + scenarios[options.current().scenario].name, '-1'))
+    select(chosen ?? latest)
+    if (!shown) render(options.current())
+    if (!dialog.open) dialog.showModal()
+    dialog.scrollTop = 0
+  }
+
+  async function compareAll(source: Result, seconds: number) {
+    const token = ++generation
+    if (!dialog.open) dialog.showModal()
+    setBusy(true)
+    const progress = get('calculating').querySelector('progress')!
+    progress.value = 0
+    const job = compare(source.scenario, source.settings, seconds, options.custom())
+    try {
+      while (true) {
+        await new Promise(resolve => setTimeout(resolve, 0))
+        if (!dialog.open || generation !== token) return
+        const step = job.next()
+        if (step.done) {
+          save(...step.value)
+          open(step.value.find(r => r.policy === source.policy) ?? step.value[0])
+          return
+        }
+        progress.value = step.value
+      }
+    } catch (error) {
+      console.error(error)
+      dialog.close()
+      options.notify('Comparison stopped. Check the custom controller.')
+    }
+  }
+
+  dialog.addEventListener('close', () => { generation++; setBusy(false) })
+  get('cancel').onclick = () => dialog.close()
+  history.onchange = () => {
+    select(saved[Number(history.value)])
+    if (!shown) render(options.current())
+  }
+  get('reuse').onclick = () => {
+    if (!shown || options.locked()) return
+    dialog.close()
+    options.reuse(shown)
+  }
+  get('batch').onclick = () => {
+    if (shown && !options.locked()) void compareAll(shown, shown.metrics.time)
+  }
+  get('results').onclick = () => open(options.locked() ? undefined : saved[0])
+  get('stats').onclick = () => open()
+  return {
+    clear() { latest = undefined },
+    live() {
+      if (dialog.open && !busy && !shown) render(options.current())
+    },
+    finish(run: Result) {
+      latest = run
+      save(run)
+      open(run)
+    },
+    compare(seconds: number) {
+      if (!busy && !options.locked()) void compareAll(options.current(), seconds)
+    },
+    history: () => structuredClone(saved),
+  }
+}

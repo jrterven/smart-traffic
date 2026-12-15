@@ -22,9 +22,10 @@
           <div id="corridors"></div>
         </div>
       </div>
-      <div class="time"><span id="status">Simulating</span><span class="bar"></span><i data-icon="Timer"></i><time>00:00:00</time></div>
+      <div class="time"><span id="status">Ready</span><span class="bar"></span><i data-icon="Timer"></i><time>00:00:00</time><span id="limit"></span></div>
       <span class="bar desktop"></span>
       <nav>
+        <button id="results" title="Results and history" aria-label="Results and history"><i data-icon="ChartColumn"></i><span>Results</span></button>
         <a aria-label="GitHub repository" title="GitHub repository" class="icon-button desktop" href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .6A11.7 11.7 0 0 0 8.3 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.2-3.2 0 0 1-.4 3.2 1.2a11.3 11.3 0 0 1 5.9 0C17 4.8 18 5.2 18 5.2c.7 1.7.3 2.9.2 3.2.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>
         </a>
@@ -40,6 +41,7 @@
           <span><span class="caption"><i data-icon="Car"></i>Vehicles</span><b id="active">0</b></span>
           <span><span class="caption"><i data-icon="Gauge"></i>Avg. speed</span><b id="speed">0</b> <small>km/h</small></span>
           <span><span class="caption"><i data-icon="Clock3"></i>Avg. wait</span><b id="wait">0</b> <small>s</small></span>
+          <span id="counts"><span><i data-icon="Route"></i><span id="road-main"></span><b id="main-count">0</b></span><span><span id="road-side"></span><b id="side-count">0</b></span><i data-icon="ChevronRight"></i></span>
         </button>
         <div class="map-tools">
           <button id="aerial" class="hud" title="View aerial photograph and map"><i data-icon="ScanEye"></i><span>Aerial photo</span></button>
@@ -68,13 +70,15 @@
         </div>
         <div class="hud playback">
           <button class="icon-button" aria-label="Restart simulation" title="Restart simulation (R)" id="restart"><i data-icon="RotateCcw"></i></button>
-          <button class="icon-button" aria-label="Pause simulation" title="Pause (Space)" id="run"><i data-icon="Pause"></i></button>
+          <button class="icon-button" aria-label="Start" title="Start" id="run"><i data-icon="Play"></i>Start</button>
+          <button id="stop" title="Stop and save results" hidden><i data-icon="Square"></i><span>Stop</span></button>
           <button class="icon-button" aria-label="Step one second" title="Step one second (.)" id="step"><i data-icon="StepForward"></i></button>
           <span class="bar"></span>
           <div class="rates" aria-label="Simulation speed">
-            <button data-rate="0.5">0.5×</button><button data-rate="1" aria-pressed="true">1×</button><button data-rate="2">2×</button><button data-rate="5">5×</button>
+            <button data-rate="0.5">0.5×</button><button data-rate="1" aria-pressed="true">1×</button><button data-rate="2">2×</button><button data-rate="5">5×</button><button data-rate="20">20×</button>
           </div>
         </div>
+        <div id="progress" hidden></div>
         <div class="zoom">
           <div class="hud">
             <button id="zoom-in" aria-label="Zoom in" title="Zoom in (+)" class="icon-button"><i data-icon="Plus"></i></button>
@@ -90,13 +94,25 @@
           <button id="reset" title="Restore defaults"><i data-icon="RotateCcw"></i> Reset</button>
           <button id="close-controls" class="icon-button" aria-label="Close controls"><i data-icon="X"></i></button>
         </div>
-        <section>
-          <h3><i data-icon="CarFront"></i>Traffic</h3>
+        <section class="experiment">
+          <h3><i data-icon="CarFront"></i>Traffic model<button id="compare" title="Compare controllers"><i data-icon="ChartColumn"></i>Compare</button></h3>
+          <div class="menu-anchor">
+            <button class="field" id="model" data-menu="models" aria-expanded="false"><i data-icon="Activity"></i><span></span><i data-icon="ChevronDown"></i></button>
+            <div class="popover" id="models" hidden></div>
+          </div>
+          <div class="trial-inputs">
+            <div><label for="seed">Seed</label>
+              <div><input type="number" id="seed" required value="42" min="0" max="2147483647" step="1"><button id="randomize" title="Generate a new seed" aria-label="Generate a new seed"><i data-icon="Dices"></i></button></div>
+            </div>
+            <div><label for="duration">Duration (s)</label>
+              <div><input type="number" id="duration" required value="300" min="0.05" max="86400" step="0.05"><button id="unlimited" title="Run until stopped" aria-label="Run until stopped" aria-pressed="false"><i data-icon="Infinity"></i></button></div>
+            </div>
+          </div>
+          <small id="lock-note" hidden>Stop the run to edit its settings.</small>
           <div data-slider="density"></div>
-          <div data-slider="speedLimit"></div>
           <button class="field" id="vehicles"><i data-icon="SlidersHorizontal"></i>Vehicle settings<i data-icon="ChevronRight"></i></button>
         </section>
-        <section>
+        <section class="experiment">
           <h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01" stroke-width="3"/><path d="m3 5 2 2M3 10l2 2M3 15l2 2M21 5l-2 2m2 3-2 2m2 3-2 2"/></svg>Signal control</h3>
           <div class="menu-anchor">
             <button class="field" id="algorithm" data-menu="policies" aria-expanded="false"><i data-icon="Timer"></i><span>Fixed time</span><i data-icon="ChevronDown"></i></button>
@@ -130,20 +146,21 @@
     </dialog>
     <dialog id="settings">
       <div class="dialog-title"><h2>Vehicle settings</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
-      <p>Fleet and route changes apply to new arrivals. Restart to repopulate the entire avenue.</p>
+      <p>These settings apply to the entire run, including its initial traffic.</p>
+      <div data-slider="speedLimit"></div>
       <div data-slider="heavy"></div>
       <div data-slider="turns"></div>
       <div data-slider="variation"></div>
       <div data-slider="headway"></div>
       <div data-slider="sideDemand"></div>
-      <label class="seed">Random seed<input type="number" value="42" min="0" max="2147483647" step="1"></label>
-      <div class="dialog-buttons"><button id="populate" class="action">Restart with settings</button><button class="action primary" id="apply">Done</button></div>
+      <div class="dialog-buttons"><button class="action primary" id="apply">Done</button></div>
     </dialog>
     <dialog id="guide">
       <div class="dialog-title"><h2>Using Smart Traffic</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
       <p>Choose a Querétaro intersection or a test corridor in the top bar. Select a junction to inspect signals and queues. Drag to pan and scroll or pinch to zoom.</p>
       <p>Open Aerial photo to see the source image and a Google Maps link. All traffic and signal plans are simulated.</p>
-      <p>Choose a signal controller, then restart for a repeatable run. Open the metrics in the map to compare results or download a CSV.</p>
+      <p>Choose a traffic model, seed, duration in seconds and controller. Select ∞ to stop manually. Start runs the simulation. Stop saves the elapsed window, even while paused.</p>
+      <p>Compare tests all controllers on the same demand. Results lets you revisit saved runs, reuse settings or export a CSV. Timings and arrivals are synthetic.</p>
       <div class="shortcuts">
         <div>Play or pause <kbd>Space</kbd></div><div>Step one second <kbd>.</kbd></div>
         <div>Restart scenario <kbd>R</kbd></div><div>Inspect junction <kbd>1 – 4</kbd></div>
@@ -153,11 +170,35 @@
       <a href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">View the project on GitHub <i data-icon="ArrowUpRight"></i></a>
     </dialog>
     <dialog id="analytics">
-      <div class="dialog-title"><h2>Traffic metrics</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
-      <p id="summary"></p>
-      <div id="report"></div>
-      <p>Speed and accumulated wait are averages over vehicles currently in the network. Stopped vehicles travel below 0.5 m/s.</p>
-      <div class="dialog-buttons"><button id="download" class="action primary"><i data-icon="Download"></i>Export CSV</button></div>
+      <div class="dialog-title"><h2>Results</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
+      <div id="calculating" hidden><p>Testing controllers with identical demand…</p><progress max="1" value="0"></progress><button class="action" id="cancel">Cancel</button></div>
+      <div id="analysis">
+        <div class="history-label"><label for="history">Run history</label><a id="replay" target="_blank" rel="noopener"><i data-icon="Link2"></i>Replay link</a></div>
+        <select id="history"></select>
+        <p id="summary"></p>
+        <div id="headline"></div>
+        <section id="comparison" hidden>
+          <h3>Controller comparison</h3>
+          <p id="baseline"></p>
+          <div class="scroll-table"><table id="ranking"></table></div>
+        </section>
+        <section>
+          <h3>Vehicles by road</h3>
+          <div id="roads-report"></div>
+          <p id="count-note"></p>
+          <div class="scroll-table"><table id="junction-report"></table></div>
+        </section>
+        <details><summary>Run details</summary><div id="report"></div>
+          <p>Speed and accumulated wait are averages over vehicles currently in the network. Stopped vehicles travel below 0.5 m/s.</p>
+        </details>
+        <div class="dialog-buttons">
+          <button id="reuse" class="action"><i data-icon="RotateCcw"></i>Use settings</button>
+          <button id="download" class="action"><i data-icon="Download"></i>Time series</button>
+          <button id="export" class="action"><i data-icon="Download"></i>Export CSV</button>
+          <button id="batch" class="action primary"><i data-icon="ChartColumn"></i>Compare</button>
+        </div>
+        <small id="storage-note" hidden>Browser storage is unavailable. Results will be lost on reload.</small>
+      </div>
     </dialog>
     <div id="toast" role="status" hidden></div>
     <script type="module" src="/src/main.ts"></script>

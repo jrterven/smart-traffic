@@ -12,16 +12,21 @@ Photo © Luis Sierra via [OpenAerialMap](https://api.openaerialmap.org/meta/69af
 
 Open the location menu beside **Smart Traffic**. Choose a crossing, click its center to inspect both approaches, then open **Aerial photo** to compare the simulated junction with the source photograph. The dialog includes the acquisition date, attribution and a Google Maps link. Copy the page URL to share the location and language. Changing languages restarts the simulation.
 
-Each crossing runs independently. Compare **Fixed time**, **Vehicle actuated** and a **Custom controller**. The [site catalog](docs/queretaro.md) lists all ten locations, assumptions, data sources and validation needs. The traffic and signal plans are synthetic.
+Each crossing runs independently. Compare **Fixed time**, **Vehicle actuated**, **Wait priority** and a **Custom controller**. The [site catalog](docs/queretaro.md) lists all ten locations, assumptions, data sources and validation needs. The traffic and signal plans are synthetic.
 
-## Try an experiment
+## Backtest a controller
 
-1. Open [Central Avenue](https://jrterven.github.io/smart-traffic/?site=central) under **Test corridors** and leave **Fixed time** selected. Use **5×** to watch several cycles.
-2. Select a junction to see which approaches are queued. In **Map layers**, switch on **Highlight queues** or **Junction IDs**.
-3. Click the metrics in the upper left to see completed trips, total stopped time and blocked arrivals. Export the run as CSV.
-4. Select **Green wave** and press **R** to restart. Compare the same simulated duration and seed. To compare exactly 300 seconds across all four controllers, run `node examples/compare.ts`.
+1. Open the [five-minute test at Constituyentes and Luis Pasteur](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35). It uses Poisson arrivals, seed 42 and 35% demand.
+2. Click **Start** to watch it. Pause, step one simulated second or speed up to **20×**. A timed run ends automatically. Choose **∞** for an open-ended run. **Stop** saves the exact elapsed interval in either mode.
+3. Click **Compare** in the controls or in a saved result to test every applicable controller against the same arrivals without waiting for playback. A manually stopped test uses its actual elapsed time.
+4. Select a row in **Results** for road counts and run details. **Use settings** restores a run for editing. **Replay link** opens the same configuration, including the elapsed duration, for a bundled controller.
+5. **Export CSV** saves the comparison. **Time series** exports the current visual run, including its final partial second. The last 50 summaries stay in local browser storage when available.
 
-An arrival is blocked when a vehicle cannot enter a full lane. Compare blocked arrivals alongside delay and throughput. A low average wait can hide a full entrance.
+[![Comparison of vehicle counts by street, blocked arrivals and stopped time](docs/backtest.webp)](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35)
+
+The example passes 361 unique vehicles with fixed timing and 371 with vehicle actuation. The latter adds 16 on Constituyentes while serving six fewer on Luis Pasteur. Both plans block 36 attempted arrivals. These are simulation results from one seed. Check each street, delay and blocked demand across multiple seeds before drawing conclusions. The background uses the same credited imagery as the main preview.
+
+See [traffic models, counting rules and CSV fields](docs/controllers.md#traffic-models) for the experimental protocol.
 
 ## Test corridors
 
@@ -36,9 +41,9 @@ Every test corridor has four independently controlled junctions. Traffic keeps r
 | Market Street | Four lanes | Alternating one-way side streets | 40 km/h |
 | Garden Lane | Two lanes | Local streets with two T-junctions | 30 km/h |
 
-**Traffic density** controls arrival rates. Existing vehicles stay in the simulation. **Vehicle settings** adjusts the bus and truck share, right-turn probability from the curb lane, driver speed variation, following time, relative demand from side streets and random seed. Restart to apply the seed and populate the entire corridor with the new mix.
+**Traffic model** selects mixed urban, uniform, Poisson, platoons, rush hour or event traffic. **Traffic density** controls the base arrival rate. **Vehicle settings** adjusts the speed limit, bus and truck share, right-turn probability, speed variation, following time and side street demand. Experiment inputs lock from Start through Stop, including pauses.
 
-**Signal control** starts with fixed green times for the avenue and the cross streets. Green wave offsets the phases for eastbound movement. Vehicle actuated reacts to vehicles within 45 m of the next stop line. Custom controller runs the editable [queue-based example](src/sim/custom.ts).
+**Signal control** starts with fixed green times for the avenue and the cross streets. Green wave offsets the phases for eastbound movement. Vehicle actuated reacts to vehicles within 45 m of the next stop line. Wait priority considers accumulated waiting time. Custom controller runs the editable [queue-based example](src/sim/custom.ts) or your registered function.
 
 **Time of day** changes the lighting. Day, dusk and night use the same underlying traffic model.
 
@@ -48,9 +53,9 @@ Every test corridor has four independently controlled junctions. Traffic keeps r
 
 | Action | Input |
 | --- | --- |
-| Play or pause | Space |
+| Start, pause or resume | Space |
 | Step one simulated second and pause | Period |
-| Restart the current configuration | R |
+| Prepare the same configuration after a run | R |
 | Inspect a junction | Click on the intersection or use 1–4 |
 | Pan and zoom | Drag, scroll, pinch or use + and − |
 | Recenter | 0 |
@@ -79,9 +84,9 @@ Open the local URL printed by Vite. All fonts, imagery and code ship with the ap
 | `npm run check` | Check TypeScript |
 | `npm run build` | Type-check and build the static site into `dist/` |
 | `npm run preview` | Preview the production build locally |
-| `node examples/compare.ts` | Compare four controllers on Central Avenue without the browser |
-| `node examples/compare.ts queretaro` | Compare three controllers at all ten city sites |
-| `node examples/compare.ts constituyentes-pasteur` | Compare three controllers at one intersection |
+| `node examples/compare.ts` | Compare five controllers on Central Avenue without the browser |
+| `node examples/compare.ts queretaro` | Compare four controllers at all ten city sites |
+| `node examples/compare.ts constituyentes-pasteur --model poisson --seed 42 --seconds 300 --density 35 --csv` | Reproduce the example above and print a comparison CSV |
 
 ## Model and scope
 

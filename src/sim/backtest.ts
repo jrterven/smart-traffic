@@ -1,0 +1,95 @@
+import { custom } from './custom.ts'
+import type { ScenarioId } from './network.ts'
+import { scenarios } from './network.ts'
+import { actuated, fixed, HZ, waitPriority, wave } from './signals.ts'
+import type { Controller } from './signals.ts'
+import { TrafficSimulation } from './simulation.ts'
+import type { Settings } from './simulation.ts'
+
+export const controllers = { fixed, actuated, wait: waitPriority, wave, custom }
+export type Policy = keyof typeof controllers
+export type Metrics = ReturnType<TrafficSimulation['metrics']>
+export interface Result {
+  scenario: ScenarioId
+  policy: Policy
+  customName: string
+  settings: Settings
+  metrics: Metrics
+  stopped: boolean
+}
+
+export function availablePolicies(scenario: ScenarioId) {
+  return (Object.keys(controllers) as Policy[]).filter(key => key !== 'wave' || !scenarios[scenario].site)
+}
+
+export function durationTicks(seconds: number) {
+  const ticks = Math.round(seconds * HZ)
+  if (!Number.isSafeInteger(ticks) || ticks < 1 || Math.abs(ticks / HZ - seconds) > 1e-8) {
+    throw new RangeError('Use a positive duration in 0.05 second increments.')
+  }
+  return ticks
+}
+
+// Both real-time playback and batch runs stop at the same integer tick.
+export function advanceTrial(sim: TrafficSimulation, endTick: number, steps: number, onStep?: () => void) {
+  const end = Math.min(endTick, sim.ticks + steps)
+  while (sim.ticks < end) {
+    sim.step()
+    onStep?.()
+  }
+  return sim.ticks >= endTick
+}
+
+export function result(sim: TrafficSimulation, policy: Policy, stopped = false, customName = ''): Result {
+  return { scenario: sim.scenario, policy, customName: policy === 'custom' ? customName : '',
+    settings: {...sim.settings}, metrics: sim.metrics(), stopped }
+}
+
+export function sameDemand(a: Result, b: Result) {
+  const inputs = ['model', 'seed', 'density', 'speedLimit', 'sideDemand', 'heavy', 'turns', 'variation', 'headway'] as const
+  return a.scenario === b.scenario && a.metrics.time === b.metrics.time &&
+    a.metrics.offered === b.metrics.offered && a.metrics.demandId === b.metrics.demandId &&
+    inputs.every(key => a.settings[key] === b.settings[key])
+}
+
+export function planKey(run: Result) {
+  const {avenueGreen, crossGreen, yellow} = run.settings
+  return JSON.stringify([run.policy, run.customName, avenueGreen, crossGreen, yellow])
+}
+
+// History is newest first. Keep the selected run and one row per distinct plan.
+export function comparableRuns(selected: Result, history: Result[]) {
+  const plans = new Map([[planKey(selected), selected]])
+  for (const run of history) {
+    if (sameDemand(selected, run) && !plans.has(planKey(run))) plans.set(planKey(run), run)
+  }
+  const order = availablePolicies(selected.scenario)
+  return Array.from(plans.values()).sort((a, b) => order.indexOf(a.policy) - order.indexOf(b.policy))
+}
+
+export interface CustomPolicy {
+  fn: Controller
+  name: string
+  reset?: () => void
+}
+
+// Yield often enough to let a browser display progress or cancel the experiment.
+// Node clients can consume the same generator synchronously.
+export function* compare(scenario: ScenarioId, settings: Settings, seconds: number, registered?: CustomPolicy) {
+  const end = durationTicks(seconds)
+  const policies = availablePolicies(scenario)
+  const results: Result[] = []
+  for (const [index, policy] of policies.entries()) {
+    const extension = policy === 'custom' ? registered : undefined
+    const sim = new TrafficSimulation(scenario, settings, extension?.fn ?? controllers[policy])
+    extension?.reset?.()
+    while (!advanceTrial(sim, end, HZ * 15)) {
+      yield (index + sim.ticks / end) / policies.length
+    }
+    const run = result(sim, policy, false, extension?.name)
+    if (results.length && !sameDemand(results[0], run)) throw new Error('Inconsistent demand between runs')
+    results.push(run)
+    yield (index + 1) / policies.length
+  }
+  return results
+}
