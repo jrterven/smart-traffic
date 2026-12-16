@@ -2,7 +2,7 @@ import { CornerUpLeft, CornerUpRight, createElement, LayoutGrid, Maximize, Minim
 import { t } from './locale.ts'
 import { light } from './sim/signals.ts'
 import type { Signal } from './sim/signals.ts'
-import { camerasAt, cameraTraffic, H, W } from './render/cameras.ts'
+import { cameraTraffic, H, W } from './render/cameras.ts'
 import type { Camera } from './render/cameras.ts'
 import { cameraScene, pavement } from './render/cameraScene.ts'
 import { renderFeed } from './render/cameraVehicles.ts'
@@ -104,10 +104,7 @@ export class CameraPanel {
     byId('camera-size').onclick = () => this.expand()
     byId('camera-grid').onclick = () => this.choose(this.selected, !this.grid)
     this.junction.onchange = () => this.setJunction(Number(this.junction.value))
-    view.openCamera = (id, axis, dir) => {
-      const cam = camerasAt(view.sim.network, id).find(c => c.axis === axis && c.dir === dir)
-      if (cam) this.show(id, cam.number, false)
-    }
+    view.openCamera = cam => this.show(cam.junction, cam.number, false)
   }
 
   get open() { return !this.panel.hidden }
@@ -177,7 +174,7 @@ export class CameraPanel {
       this.junction.hidden = net.junctions.length === 1
       this.junction.replaceChildren(...net.junctions.map(j => new Option(t('Junction') + ' ' + (j.id + 1), String(j.id))))
       this.junction.value = String(id)
-      this.feeds = camerasAt(net, id).map(cam => {
+      this.feeds = this.view.mounts[id].map(cam => {
         const name = net.scenario.site?.[cam.axis].name ?? (cam.axis === 'avenue' ? net.scenario.name : t('Cross street'))
         const choose = () => this.choose(cam.number, false)
         return createFeed(cam, name, choose, () => this.grid ? choose() : this.expand())

@@ -19,6 +19,9 @@ export interface Site {
   bounds: [number, number, number, number] // west, east, north and south distances
   avenue: Road
   cross: Road
+  // Optional mast supports by street. Unspecified streets use the modeled
+  // median width. These describe a representative installation per approach.
+  supports?: { avenue?: 'median' | 'curb', cross?: 'median' | 'curb' }
   layout: Street
   limit: number
   timing?: Pick<Timings, 'avenueGreen' | 'crossGreen' | 'yellow'>
@@ -67,12 +70,14 @@ export const sites = {
   },
   'zaragoza-corregidora': {
     district: 'Alameda Hidalgo', flight: 'alameda', layout: 'northbound', limit: 40,
+    supports: { avenue: 'curb' },
     center: [20.58891,-100.38990], bounds: [29,64,34,56],
     avenue: road('Zaragoza', 3, 6, [-65,22],[0,0],[91,-31]),
     cross: road('Corregidora', 3, 0, [-31,-78],[0,0],[34,85]),
   },
   'zaragoza-pasteur': {
     district: 'Alameda Hidalgo', flight: 'alameda', layout: 'four-way', limit: 40, northEntryOnly: true,
+    supports: { avenue: 'curb' },
     center: [20.58996,-100.38686], bounds: [68,52,35,57],
     avenue: road('Zaragoza', 4, 3.3, [-94,34],[0,0],[92,-32]),
     cross: road('Luis Pasteur', 1, 0, [-58,-88],[-22,-36],[0,0],[11,33],[31,89]),
@@ -85,6 +90,7 @@ export const sites = {
   },
   'cerro-blanco-fray-luis': {
     district: 'Centro Sur', flight: 'sur', layout: 'four-way', limit: 40,
+    supports: { avenue: 'curb', cross: 'median' },
     // Apply the field observation to each approach until separate splits are available.
     timing: {avenueGreen: 17, crossGreen: 17, yellow: 3},
     center: [20.574382,-100.369213], bounds: [83,83,68,68],

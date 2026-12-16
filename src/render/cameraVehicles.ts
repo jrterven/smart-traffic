@@ -182,10 +182,15 @@ export function renderFeed(c: Context, background: HTMLCanvasElement, camera: Ca
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0)
   c.drawImage(background, 0, 0, W, H)
   const visible = []
+  const {near, far, focal, cos, sin, height} = camera.lens
   for (const pose of traffic) {
     const dx = pose.x-camera.x, dy = pose.y-camera.y
     const depth = dx*camera.dx + dy*camera.dy
-    if (depth < 1 || depth > 125 || Math.abs(dy*camera.dx-dx*camera.dy) > 0.77*depth+8) continue
+    // Allow for a tall vehicle entering the bottom edge of the frame.
+    const margin = pose.vehicle.length / 2 + 1.5
+    if (depth < Math.max(1, near * 0.55 - margin) || depth > far + margin) continue
+    const halfWidth = W / 2 * ((depth + margin) * cos + height * sin) / focal
+    if (Math.abs(dy*camera.dx-dx*camera.dy) > halfWidth + margin) continue
     visible.push({pose,depth})
     const v = pose.vehicle
     const u = Math.cos(pose.angle), r = Math.sin(pose.angle)

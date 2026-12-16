@@ -24,7 +24,9 @@ Open the [four cameras at Cerro Blanco × Fray Luis de León](https://jrterven.g
 
 Map photo © geografia_en_viz via [OpenAerialMap](https://api.openaerialmap.org/meta/6ae3cd364a6a202508c0fd6a), July 30, 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped with simulation overlays. Street references © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
-Each incoming direction has one virtual camera looking back along the lanes. Turn arrows share the camera for that direction. The map and feeds use the same vehicle positions, signal phases, lighting and simulation clock. Pause or step one second to compare views. Switching cameras leaves the run and its results intact. The URL remembers the camera or grid and the junction, and reopens the scenario at time zero.
+Each incoming direction has a virtual camera on the signal across the junction. It looks back at the stop bar and the queue, with crossing traffic in the foreground. Turn arrows share the camera for that direction. The [placement notes and street footage](docs/queretaro.md#signal-placement-and-camera-views) describe which approaches were checked and which positions are estimates.
+
+The map and feeds use the same vehicle positions, signal phases, lighting and simulation clock. Pause or step one second to compare views. Switching cameras leaves the run and its results intact. The URL remembers the camera or grid and the junction, and reopens the scenario at time zero.
 
 Camera placement, vehicles and streetscape are synthetic. The renderer projects the simulated road geometry and draws vehicles in depth order. The clock, signal indicators and street names sit outside the image canvas. This release supports viewing only. There is no image recognition or camera input to controllers.
 

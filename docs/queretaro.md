@@ -23,6 +23,29 @@ Open a street pair to start that scenario. The first street is the controller's 
 
 The selection reflects corridor relevance, variety of junction types and available aerial coverage. The [municipal report on signal infrastructure and coordination](https://municipiodequeretaro.gob.mx/wp-content/uploads/2do-Informe-de-Gobierno-Municipal-2020.pdf#page=31) gives context for the central avenues. The [municipal corridor inventory](https://municipiodequeretaro.gob.mx/wp-content/uploads/2021/07/Corredores-Ciclistas-del-Municipio-de-QuerA%CC%83%C2%A9taro.pdf#page=6) identifies the Centro Sur and Fray Luis de León connection. These references provide context only. The selection carries no official priority ranking or municipal endorsement.
 
+## Signal placement and camera views
+
+Follow a lane across the intersection to find the light that controls it. Each signal represents one incoming direction, including its turn indications. Vehicles still stop at the near stop bar. The virtual camera sits over the far-side signal and looks back at those lanes. For example, [camera 04 at Cerro Blanco](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=4) sits on the north side and watches traffic arriving from the south on Fray Luis de León.
+
+The table lists the directions visible in the street footage reviewed for placement. The links open the relevant part of each drive. They show the relationship between the road, the support and the incoming traffic at the time of filming. Exact pole coordinates, head counts, other directions and present-day equipment remain estimates.
+
+| Junction | Incoming direction reviewed | Placement evidence |
+| --- | --- | --- |
+| Cerro Blanco × Fray Luis de León | Fray Luis from S | [Alx82Qro, 7:31](https://www.youtube.com/watch?v=WCZTXizM7x8&t=451s). Two red lights share a support on the far median. A local observation also places the lights across the junction. |
+| Armando Birlain × Paseo del Marqués | Paseo del Marqués from N | [POV Explorer MX, 0:52](https://www.youtube.com/watch?v=B4HEmc_idgg&t=52s). A mast on the opposite median carries multiple heads. |
+| Blvd. Centro Sur × Fray Luis de León | Blvd. Centro Sur from NE | [POV Explorer MX, 2:42](https://www.youtube.com/watch?v=B4HEmc_idgg&t=162s). The facing lights stand on the far median. |
+| Zaragoza × Luis Pasteur | Zaragoza from E | [Alx82Qro, 8:17](https://www.youtube.com/watch?v=CdN9aIHZpWQ&t=497s). A curbside arm on the far right carries the facing light. |
+| Zaragoza × Corregidora | Zaragoza from E | [Alx82Qro, 8:55](https://www.youtube.com/watch?v=CdN9aIHZpWQ&t=535s). The far-right support carries two red lights facing the queue. |
+| Constituyentes × Plateros | Constituyentes from E | [Alx82Qro, 15:26](https://www.youtube.com/watch?v=PM-H0B1YPUI&t=926s). Multiple red heads span the receiving lanes beyond the crossing traffic. |
+| Constituyentes × 20 de Noviembre | Constituyentes from E | [Alx82Qro, 16:17](https://www.youtube.com/watch?v=PM-H0B1YPUI&t=977s). The opposite arm reaches across the lanes from the divider. |
+| Constituyentes × Luis Pasteur | Constituyentes from E | [Alx82Qro, 17:28](https://www.youtube.com/watch?v=PM-H0B1YPUI&t=1048s). The overhead signals extend from the far divider. |
+| Constituyentes × Corregidora | Constituyentes from E | [Alx82Qro, 17:54](https://www.youtube.com/watch?v=PM-H0B1YPUI&t=1074s). Through and turn heads share the far arm. |
+| Ejército Republicano × De la Acordada | No confirmed street view | The [Carretas aerial image](../public/queretaro/ejercito-acordada.webp) shows a T junction. The model assumes a far sidewalk support for the terminating approach. Field verification is pending. |
+
+The [placement model](../src/render/cameras.ts) uses street curves, median widths and the far edge of the junction. It limits modeled arm reach to 8 m from a median or 5 m from a curb. The virtual lens is 8.6 m high. Pitch and zoom adapt to the distance across each junction. These are simulation choices. They do not describe installed municipal cameras.
+
+In single-camera mode, the shaded polygon projects all four image corners onto level pavement. Dashed lines connect its near edge to the camera. Raised vehicle roofs can appear before the wheels reach the shaded area. The highlighted stop bar marks the incoming lanes. Changing camera views leaves signal timing and trial results intact.
+
 ## Signal plans
 
 The [movement groups](../src/sim/phases.ts) are a reconstruction for experiments. None of the ten sites has a verified, current municipal timing sheet in this repository. Aerial imagery helps identify alignment and markings. A single frame cannot establish the order of greens, detector logic or duration of a phase. OpenStreetMap lane tags and turn restrictions give additional clues and can also be outdated. All turn lamps are modeled indicators. The number, orientation and type of installed heads still need field checks.

@@ -126,13 +126,13 @@
   #camera-panel { width: 100%; height: 46%; border: none; border-top: 1px solid #41464d }
   .camera-large #camera-panel { height: 100% }
 }
-@media (max-width: 860px), (max-height: 755px) {
-  .camera-open #stats { padding-top: 0 }
-  .camera-open #stats > span:not(#counts) { display: none }
-  .camera-open #stats #counts { margin-top: 0; border-top: 0 }
-  .camera-open #phase-status, .camera-open #inspect { top: calc(var(--inset) + 50px) }
-  .camera-open #inspect { max-height: calc(100% - 80px) }
-}
+/* Short northern approaches can put the opposite mast under the dashboard. */
+.compact-metrics #stats { padding-top: 0 }
+.compact-metrics #stats > span:not(#counts) { display: none }
+.compact-metrics #stats #counts { margin-top: 0; border-top: 0 }
+.compact-metrics #phase-status, .compact-metrics #inspect { top: calc(var(--inset) + 50px) }
+.compact-metrics #inspect { max-height: calc(100% - 80px) }
+.compact-phase #phase-status, .tight-map #stats { display: none }
 @media (max-width: 860px), (max-height: 670px) {
   #camera-panel { --gap: 8px }
   #camera-picker, .camera-large #camera-picker { display: flex; gap: 6px; padding: 0 10px 10px; background: none; border: none }

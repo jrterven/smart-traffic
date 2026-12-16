@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { camerasAt, cameraTraffic, groundAt, H, project, W } from '../src/render/cameras.ts'
-import { coordinates, network, scenarios } from '../src/sim/network.ts'
+import { coordinates, network, scenarios, WIDTH } from '../src/sim/network.ts'
 import type { ScenarioId } from '../src/sim/network.ts'
 import { HZ, light } from '../src/sim/signals.ts'
 import { TrafficSimulation, vehiclePose } from '../src/sim/simulation.ts'
@@ -29,6 +29,57 @@ test('cameras cover each incoming signal once, excluding missing arms and outbou
   }
 })
 
+test('far-side heads face the incoming traffic across the junction, including dead ends', () => {
+  for (const id of ids) {
+    const net = network(id)
+    for (const j of net.junctions) {
+      for (const cam of camerasAt(net, j.id)) {
+        const {stop, dx, dy, x, y} = cam
+        const u = Math.cos(stop.angle), v = Math.sin(stop.angle)
+        const edge = cam.axis === 'avenue' ? net.halfCross : net.halfMain
+        const label = id + ' J' + (j.id + 1) + ' ' + cam.from
+        assert.ok((stop.x - j.x) * u + stop.y * v < -edge, label)
+        assert.ok((x - j.x) * u + y * v > edge, label)
+        assert.ok(dx * u + dy * v < -0.85, label)
+        const [cx, cy] = project(cam, j.x, 0)
+        assert.ok(cx > 0 && cx < W && cy > 0 && cy < H, label)
+        const [, bar] = project(cam, stop.x, stop.y)
+        assert.ok(bar < cy, label)
+      }
+    }
+  }
+})
+
+test('Cerro Blanco and Fray Luis cameras share the opposite mast with their own movement', () => {
+  const net = network(centroSur)
+  const [sw, ne, north, south] = camerasAt(net, 0)
+  assert.ok(sw.x > 0 && sw.y < 0 && ne.x < 0 && ne.y > 0)
+  assert.ok(north.y > 0 && south.y < 0)
+  for (const cam of [north, south]) {
+    const median = net.paths!.cross(cam.dir * (net.setbacks.cross + net.scenario.site!.cross.median / 2), 0)
+    assert.ok(Math.hypot(cam.pole.x - median.x, cam.pole.y - median.y) < 0.01)
+  }
+  assert.ok(sw.lens.focal > north.lens.focal)
+  assert.ok(ne.lens.focal > south.lens.focal)
+})
+
+test('map footprint matches all four corners of every tilted camera', () => {
+  for (const id of ids) {
+    const net = network(id)
+    for (const j of net.junctions) {
+      for (const cam of camerasAt(net, j.id)) {
+        for (const u of [0, W]) for (const v of [0, H]) {
+          const {x, y} = groundAt(cam, u, v)
+          const [px, py] = project(cam, x, y)
+          const distance = (x - cam.x) * cam.dx + (y - cam.y) * cam.dy
+          assert.ok(Math.hypot(px - u, py - v) < 1e-8)
+          assert.ok(Math.abs(distance - (v === 0 ? cam.lens.far : cam.lens.near)) < 1e-8)
+        }
+      }
+    }
+  }
+})
+
 test('every stop line and its upstream lanes are in frame, including diagonal approaches', () => {
   for (const id of ids) {
     const net = network(id)
@@ -39,7 +90,12 @@ test('every stop line and its upstream lanes are in frame, including diagonal ap
           const stop = lane.stops.find(s => s.id === j.id)
           if (!stop || lane.axis !== cam.axis || lane.dir !== cam.dir) continue
           let lastY = H, lastHeight = H
-          for (const distance of [0, 12, 45]) {
+          for (const distance of [0, 12, 45, 65]) {
+            for (const offset of [-WIDTH / 2, WIDTH / 2]) {
+              const edge = coordinates({...lane, lateral: lane.lateral + offset}, stop.at - distance)
+              const [a, b] = project(cam, edge.x, edge.y)
+              assert.ok(a > 0 && a < W && b > 0 && b < H, id)
+            }
             const {x, y} = coordinates(lane, stop.at - distance)
             const [u, v] = project(cam, x, y)
             const height = v - project(cam, x, y, 1.5)[1]

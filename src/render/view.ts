@@ -1,6 +1,6 @@
 import { AVENUE_END, CROSS_END } from '../sim/network.ts'
 import { vehiclePose } from '../sim/simulation.ts'
-import type { Axis, Direction, Junction } from '../sim/network.ts'
+import type { Junction } from '../sim/network.ts'
 import type { TrafficSimulation } from '../sim/simulation.ts'
 import { light } from '../sim/signals.ts'
 import type { Lamp } from '../sim/signals.ts'
@@ -8,7 +8,7 @@ import { drawHeadlights, drawVehicle } from './vehicles.ts'
 import { box, glow, terrain } from './terrain.ts'
 import type { Lighting, Context, Images } from './terrain.ts'
 import { siteTerrain } from './site.ts'
-import { groundAt, H, W } from './cameras.ts'
+import { camerasAt, groundAt, H, W } from './cameras.ts'
 import type { Camera } from './cameras.ts'
 
 export async function loadImages(): Promise<Images> {
@@ -28,10 +28,10 @@ const lenses = ['red', 'yellow', 'green'] as const
 
 // Draw in the driver's frame (+x is forward). The arrow points toward
 // the receiving side of the junction even when the approach is diagonal.
-function turnHead(c: Context, x: number, state: Lamp, size: number, side: 'left' | 'right') {
+function turnHead(c: Context, y: number, state: Lamp, size: number, side: 'left' | 'right') {
   c.save()
   c.scale(size, size)
-  c.translate(x, 0)
+  c.translate(0, y)
   const color = colors[state]
   glow(c, 0, 0, 18, color, 0.35)
   box(c, -10.5, -10, 21, 21.5, 5.8, '#060609bf')
@@ -54,11 +54,8 @@ function turnHead(c: Context, x: number, state: Lamp, size: number, side: 'left'
   c.restore()
 }
 
-function signalHead(c: Context, x: number, y: number, state: keyof typeof colors,
-  size: number, vertical: boolean) {
+function signalHead(c: Context, state: Lamp, size: number) {
   c.save()
-  c.translate(x, y)
-  if (vertical) c.rotate(Math.PI / 2)
   c.scale(size, size)
   const lit = (lenses.indexOf(state) - 1) * 11.7
   glow(c, lit, 0, 26, colors[state], 0.36)
@@ -89,14 +86,16 @@ export class View {
   private c: Context
   private base!: HTMLCanvasElement
   mode: Lighting = 'day'
+  mounts: Camera[][]
   cameras: Camera[] = []
-  private heads: {x: number, y: number, radius: number, junction: number, axis: Axis, dir: Direction}[] = []
-  openCamera?: (junction: number, axis: Axis, dir: Direction) => void
+  private heads: {x: number, y: number, radius: number, camera: Camera}[] = []
+  openCamera?: (camera: Camera) => void
   private ratio = 1
   private rotation = false
   private w = 0
   private h = 0
   private fit = 1
+  private topSignal = Infinity
   private scale = 1
   private x = 0
   private y = 0
@@ -107,12 +106,13 @@ export class View {
   selected = -1
   layers = { signals: true, names: false, queues: false }
   select: (n: number) => void = () => {}
-  changed: (scale: number, rotate: boolean) => void = () => {}
+  changed: (scale: number, rotate: boolean, topSignal: number) => void = () => {}
 
   constructor(canvas: HTMLCanvasElement, sim: TrafficSimulation, images: Images, photo?: HTMLImageElement) {
     this.canvas = canvas
     this.c = canvas.getContext('2d', {alpha: false})!
     this.sim = sim
+    this.mounts = sim.network.junctions.map(j => camerasAt(sim.network, j.id))
     this.images = images
     this.photo = photo
     this.resize()
@@ -131,6 +131,9 @@ export class View {
 
   change(sim: TrafficSimulation, photo?: HTMLImageElement) {
     this.sim = sim
+    this.mounts = sim.network.junctions.map(j => camerasAt(sim.network, j.id))
+    this.heads.length = 0
+    this.cameras = []
     this.photo = photo
     this.hover = -1
     this.select(-1)
@@ -155,6 +158,12 @@ export class View {
       ? (this.w < this.h ? 1 : 1.12) * Math.max(this.w / (bounds[0] + bounds[1]), this.h / (bounds[2] + bounds[3]))
       : Math.max(length / (4 * this.sim.network.scenario.spacing + (this.rotation ? 28 : 0)), breadth / (CROSS_END * 2))
     this.scale = zoom * this.fit
+    this.topSignal = bounds
+      ? Math.min(this.h / 2, bounds[2] * this.fit) + Math.min(...this.mounts[0].map(cam => cam.y)) * this.fit
+      : Infinity
+    // A previous viewport may have clamped the center to an asymmetric
+    // photo boundary. Re-fit the default view when the camera panel resizes it.
+    if (bounds && Math.abs(zoom - 1) < 1e-6) this.x = this.y = 0
     this.constrain()
   }
 
@@ -166,7 +175,7 @@ export class View {
     const dx = w / (2 * this.scale), dy = h / (2 * this.scale)
     this.x = clamp(this.x, -left + dx, right - dx)
     this.y = clamp(this.y, -top + dy, bottom - dy)
-    this.changed(this.scale, this.rotation)
+    this.changed(this.scale, this.rotation, this.topSignal)
   }
 
   private get bounds() {
@@ -209,7 +218,15 @@ export class View {
   }
 
   private signalAt(x: number, y: number) {
-    return this.heads.find(h => Math.hypot(h.x - x, h.y - y) <= h.radius)
+    let best: Camera | undefined, nearest = Infinity
+    for (const head of this.heads) {
+      const distance = Math.hypot(head.x - x, head.y - y)
+      if (distance <= head.radius && distance < nearest) {
+        nearest = distance
+        best = head.camera
+      }
+    }
+    return best
   }
 
   private listen() {
@@ -253,7 +270,7 @@ export class View {
     canvas.addEventListener('pointerup', e => {
       if (!this.dragged) {
         const head = this.signalAt(e.offsetX, e.offsetY)
-        if (head && this.openCamera) this.openCamera(head.junction, head.axis, head.dir)
+        if (head && this.openCamera) this.openCamera(head)
         else this.select(this.pick(e.offsetX, e.offsetY))
       }
       this.pointers.delete(e.pointerId)
@@ -263,60 +280,71 @@ export class View {
     canvas.addEventListener('pointerleave', () => { this.hover = -1 })
   }
 
+  private screenPoint(p: {x: number, y: number}) {
+    const x = (p.x - this.x) * this.scale, y = (p.y - this.y) * this.scale
+    return {x: this.w / 2 + (this.rotation ? -y : x), y: this.h / 2 + (this.rotation ? x : y)}
+  }
+
+  private drawMount(camera: Camera, size: number) {
+    const c = this.c
+    const {axis, dir, through, left, right, junction} = camera
+    const signal = this.sim.signals[junction]
+    const lamp = light(signal, axis, dir)
+    const {x, y} = this.screenPoint(camera)
+    const pole = this.screenPoint(camera.pole)
+    const selected = this.cameras.length === 1 && this.cameras[0] === camera
+    const compact = this.scale < 2.05
+    // Draw the mast in map coordinates. The center of the signal, camera
+    // origin and pointer target all refer to the same point on the arm.
+    c.save()
+    c.beginPath()
+    c.moveTo(pole.x, pole.y)
+    c.lineTo(x, y)
+    c.strokeStyle = '#10161cda'
+    c.lineWidth = 5 * size
+    c.stroke()
+    c.strokeStyle = selected ? '#62efc4' : '#c7cdd1'
+    c.lineWidth = 2 * size
+    c.stroke()
+    box(c, pole.x - 3.5*size, pole.y - 3.5*size, 7*size, 7*size, 3*size, '#192029')
+    box(c, pole.x - 2*size, pole.y - 2*size, 4*size, 4*size, 2*size, '#bdc5ca')
+    this.heads.push({x, y, camera, radius: Math.max(14, 20 * size)})
+    c.translate(x, y)
+    const angle = Math.atan2(-camera.dy, -camera.dx) + (this.rotation ? Math.PI / 2 : 0)
+    c.rotate(angle)
+    if (selected) {
+      c.beginPath()
+      c.arc(0, 0, compact ? 10 : 23 * size, 0, Math.PI * 2)
+      c.strokeStyle = '#62efc4'
+      c.lineWidth = 2.5
+      c.stroke()
+    }
+    if (compact) {
+      box(c, -7, -7, 14, 14, 7, '#0b0d11')
+      box(c, -4.6, -4.6, 9.2, 9.2, 4.6, colors[lamp])
+    } else {
+      const arrow = (offset: number, side: 'left' | 'right') => {
+        const state = side === 'left' ? light(signal, axis, dir, true) : lamp
+        turnHead(c, offset, state, size, side)
+        this.heads.push({x: x - offset*size*Math.sin(angle), y: y + offset*size*Math.cos(angle),
+          camera, radius: Math.max(12, 12 * size)})
+      }
+      if (through) signalHead(c, lamp, size)
+      else if (right) arrow(left ? 11 : 0, 'right')
+      if (left) arrow(through ? -21 : right ? -11 : 0, 'left')
+    }
+    c.restore()
+  }
+
   private intersection(j: Junction) {
-    const { halfMain: m, halfCross: r } = this.sim.network
+    const {halfMain, paths} = this.sim.network
     const c = this.c
     const s = this.scale
-    const area = Math.min(this.w, this.h)
-    const paths = this.sim.network.paths
-    const size = paths ? clamp(s * 0.16, 0.93, 1.75) : clamp(s * 0.24, area < 520 ? 0.76 : 0.94, 1.48)
-    const u = this.rotation ? this.w / 2 + this.y * s : this.w / 2 + (j.x - this.x) * s
-    const v = this.rotation ? this.h / 2 + (j.x - this.x) * s : this.h / 2 - this.y * s
-    const signal = this.sim.signals[j.id]
-    const offsetX = Math.max((r + 5) * s, size * 29)
-    const offsetY = Math.max((m + 5) * s, size * 29)
-    const target = (x: number, y: number, axis: Axis, dir: Direction) => {
-      this.heads.push({x, y, axis, dir, radius: Math.max(17, 20 * size), junction: j.id})
-      const camera = this.cameras.length === 1 ? this.cameras[0] : undefined
-      if (camera?.junction === j.id && camera.axis === axis && camera.dir === dir) {
-        c.beginPath()
-        c.arc(x, y, 23 * size, 0, Math.PI * 2)
-        c.strokeStyle = '#62efc4'
-        c.lineWidth = 2.5
-        c.stroke()
-      }
-    }
-    const head = (x: number, y: number, axis: Axis, dir: Direction) => {
-      const a = u + (this.rotation ? -y : x), b = v + (this.rotation ? x : y)
-      target(a, b, axis, dir)
-      signalHead(c, a, b, light(signal, axis, dir), size, (axis === 'cross') !== this.rotation)
-    }
-    if (paths && this.layers.signals) {
-      for (const {axis, dir, left, right, through} of this.sim.network.approaches) {
-        const side = axis === 'avenue' ? m : r
-        const stop = this.sim.network.setbacks[axis]
-        const p = paths[axis](-dir * (stop + 1.5), dir * (side + Math.max(1.5, 9 * size / s)))
-        const lamp = light(signal, axis, dir)
-        target(u + p.x*s, v + p.y*s, axis, dir)
-        if (left && through) {
-          this.heads.push({x: u + p.x*s - 31*size*Math.cos(p.angle)*dir,
-            y: v + p.y*s - 31*size*Math.sin(p.angle)*dir, radius: 12*size, junction: j.id, axis, dir})
-        }
-        c.save()
-        c.translate(u + p.x*s, v + p.y*s)
-        c.rotate(p.angle + (dir === -1 ? Math.PI : 0))
-        if (through) signalHead(c, 0, 0, lamp, size, false)
-        else if (right) turnHead(c, left ? 11 : 0, lamp, size, 'right')
-        if (left) turnHead(c, through ? -31 : -11, light(signal, axis, dir, true), size, 'left')
-        c.restore()
-      }
-    } else if (this.layers.signals) {
-      for (const dir of [-1, 1] as const) {
-        head(-dir * offsetX, dir * (m + 0.7) * s, 'avenue', dir)
-        if ((dir > 0 ? j.north : j.south) && (!j.oneWay || j.oneWay === dir)) {
-          head(-dir * (r + 0.7) * s, -dir * offsetY, 'cross', dir)
-        }
-      }
+    const size = paths ? clamp(s * 0.16, 0.73, 1.65) : clamp(s * 0.235, 0.66, 1.4)
+    const {x: u, y: v} = this.screenPoint({x: j.x, y: 0})
+    const offsetY = Math.max((halfMain + 6) * s, size * 29)
+    if (this.layers.signals) {
+      for (const cam of this.mounts[j.id]) this.drawMount(cam, size)
     }
     const active = j.id === this.selected || j.id === this.hover || j.id === this.cameras[0]?.junction
     if ((active && !paths) || this.layers.names) {
@@ -330,6 +358,41 @@ export class View {
     }
   }
 
+  private drawCoverage(cam: Camera) {
+    const c = this.c
+    const {x, y, dx, dy, lens, stop} = cam
+    // The actual four corners of the rendered image intersect the ground
+    // in a trapezoid. Dashed guides connect its near edge to the raised lens.
+    const a = groundAt(cam, 0, H), b = groundAt(cam, W, H)
+    const d = groundAt(cam, 0, 0), e = groundAt(cam, W, 0)
+    const gradient = c.createLinearGradient(x, y, x + dx*lens.far, y + dy*lens.far)
+    gradient.addColorStop(0, '#44efb452')
+    gradient.addColorStop(1, '#44efb410')
+    c.save()
+    c.beginPath()
+    c.moveTo(a.x, a.y)
+    c.lineTo(d.x, d.y)
+    c.lineTo(e.x, e.y)
+    c.lineTo(b.x, b.y)
+    c.closePath()
+    c.fillStyle = gradient
+    c.fill()
+    c.strokeStyle = '#7dffd598'
+    c.lineWidth = 1.5 / this.scale
+    c.stroke()
+    c.beginPath()
+    c.moveTo(a.x, a.y)
+    c.lineTo(x, y)
+    c.lineTo(b.x, b.y)
+    c.setLineDash([4 / this.scale, 4 / this.scale])
+    c.stroke()
+    c.translate(stop.x, stop.y)
+    c.rotate(stop.angle)
+    c.fillStyle = '#78ffdb'
+    c.fillRect(0, -cam.span / 2, Math.max(0.45, 3 / this.scale), cam.span)
+    c.restore()
+  }
+
   draw(fraction: number) {
     const c = this.c
     c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
@@ -340,23 +403,7 @@ export class View {
     c.translate(-this.x, -this.y)
     const [west, east, north, south] = this.bounds
     c.drawImage(this.base, -west, -north, west + east, north + south)
-    if (this.cameras.length === 1) {
-      const cam = this.cameras[0]
-      const fade = c.createLinearGradient(cam.x, cam.y, cam.x + cam.dx*44, cam.y + cam.dy*44)
-      fade.addColorStop(0, '#44efb456')
-      fade.addColorStop(1, '#44efb400')
-      c.beginPath()
-      for (const [x,y] of [[0,H],[0,120],[W,120],[W,H]]) {
-        const p = groundAt(cam,x,y)
-        c.lineTo(p.x,p.y)
-      }
-      c.closePath()
-      c.fillStyle = fade
-      c.fill()
-      c.strokeStyle = fade
-      c.lineWidth = 2 / this.scale
-      c.stroke()
-    }
+    if (this.cameras.length === 1) this.drawCoverage(this.cameras[0])
     const dark = this.mode !== 'day', blink = this.sim.time % 0.8 < 0.4
     if (dark) {
       c.globalCompositeOperation = 'lighter'

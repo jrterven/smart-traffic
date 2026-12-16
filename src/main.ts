@@ -246,7 +246,11 @@ for (const key of Object.keys(view.layers) as (keyof typeof view.layers)[]) {
   const input = get<HTMLInputElement>('#' + key)
   input.onchange = () => { view.layers[key] = input.checked }
 }
-view.changed = (scale, rotation) => {
+view.changed = (scale, rotation, topSignal) => {
+  const stage = get('#map-space')
+  stage.classList.toggle('compact-metrics', topSignal < 217)
+  stage.classList.toggle('compact-phase', topSignal < 134)
+  stage.classList.toggle('tight-map', topSignal < 75)
   const meters = scale > 12 ? 5 : scale > 6 ? 10 : 20
   get('#scale').style.width = Math.round(meters * scale) + 'px'
   get('#scale').textContent = meters + ' m'

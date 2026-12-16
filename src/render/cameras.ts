@@ -1,5 +1,5 @@
-import { coordinates } from '../sim/network.ts'
-import type { Approach, Network } from '../sim/network.ts'
+import { coordinates, LINE, WIDTH } from '../sim/network.ts'
+import type { Approach, Lane, Network, Stop } from '../sim/network.ts'
 import type { Pose } from '../sim/queretaro.ts'
 import { vehiclePose } from '../sim/simulation.ts'
 import type { TrafficSimulation, Vehicle } from '../sim/simulation.ts'
@@ -18,6 +18,44 @@ export interface Camera extends Approach {
   y: number
   dx: number
   dy: number
+  pole: Pose
+  stop: Pose
+  span: number
+  lens: ReturnType<typeof lensAt>
+}
+
+// Frame the crossing in the foreground and look back past the queue. Derive
+// both the pitch and zoom from the distance to this particular stop line.
+export const W = 1280, H = 720
+function lensAt(distance: number, crossing: number) {
+  const height = 8.6
+  const near = Math.min(distance * 0.42, crossing * 0.75), far = distance + 80
+  const bottom = Math.atan2(height, near), top = Math.atan2(height, far)
+  const pitch = (bottom + top) / 2
+  return {height, sin: Math.sin(pitch), cos: Math.cos(pitch),
+    focal: (H / 2) / Math.tan((bottom - top) / 2), near, far}
+}
+
+// The signal faces the arriving drivers from the receiving side of the
+// junction. A terminating arm has a sidewalk instead of an exit.
+function mountAt(net: Network, middle: Lane, line: Stop) {
+  const {site} = net.scenario
+  const {axis, dir} = middle
+  const junction = net.junctions[line.id]
+  const median = site?.[axis].median ?? (axis === 'avenue' ? net.scenario.median : 0)
+  const support = site?.supports?.[axis] ?? (median >= 1.5 ? 'median' : 'curb')
+  const island = support === 'median' && !line.mustTurn
+  const terminates = axis === 'cross' && !(dir === 1 ? junction.south : junction.north)
+  const station = line.exit + (terminates ? 1.4 - LINE : island ? median / 2 : 1.1)
+  const edge = axis === 'avenue' ? net.halfMain : net.halfCross
+  const offset = island ? 0 : dir * (edge + 0.85)
+  // The arm follows the road's local normal even on a curved approach.
+  const lateral = axis === 'avenue' ? offset : junction.x - offset
+  const pole = coordinates({...middle, lateral}, station)
+  const center = coordinates(middle, station)
+  const reach = Math.hypot(center.x - pole.x, center.y - pole.y)
+  const arm = Math.min(1, (island ? 8 : 5) / reach)
+  return {pole, x: pole.x + arm * (center.x - pole.x), y: pole.y + arm * (center.y - pole.y)}
 }
 
 // Derive one camera per incoming signal from the actual source lanes. In
@@ -32,16 +70,20 @@ export function camerasAt(net: Network, junction: number): Camera[] {
       const lane = incoming[0], line = lane.stops.find(s => s.id === junction)!
       const middle = {...lane, lateral: (lane.lateral + incoming.at(-1)!.lateral) / 2}
       const stop = coordinates(middle, line.at)
-      // Mount over the intersection looking upstream, offset toward the curb.
-      const u = Math.cos(stop.angle), v = Math.sin(stop.angle)
-      const x = stop.x + 11.8 * u - 1.8 * v
-      const y = stop.y + 11.8 * v + 1.8 * u
-      const target = coordinates(middle, line.at - 14)
-      const d = Math.hypot(target.x - x, target.y - y)
+      const {x, y, pole} = mountAt(net, middle, line)
+      const lens = lensAt(Math.hypot(stop.x - x, stop.y - y), Math.hypot(net.junctions[junction].x - x, y))
+      const target = coordinates(middle, line.at - 12)
+      const aim = Math.atan2(target.y - y, target.x - x)
+      // On a wide divided avenue, keep the center of the crossing in frame
+      // even if the approach curves away or the camera sits near the curb.
+      const crossing = Math.atan2(-y, net.junctions[junction].x - x)
+      const delta = Math.atan2(Math.sin(aim - crossing), Math.cos(aim - crossing))
+      const limit = 0.8 * Math.atan(W / (2 * lens.focal))
+      const heading = crossing + Math.max(-limit, Math.min(limit, delta))
       const approach = net.approaches.find(a => a.axis === axis && a.dir === dir)
       views.push({
-        junction, axis, dir, number: views.length + 1, x, y,
-        dx: (target.x - x) / d, dy: (target.y - y) / d,
+        junction, axis, dir, number: views.length + 1, x, y, pole, stop, lens,
+        dx: Math.cos(heading), dy: Math.sin(heading), span: WIDTH * incoming.length,
         from: approach?.from ?? (axis === 'avenue' ? dir === 1 ? 'W' : 'E' : dir === 1 ? 'N' : 'S'),
         left: !!approach?.left, through: !line.mustTurn,
         right: incoming.some(l => l.stops.some(s => s.id === junction && s.turn)),
@@ -53,12 +95,10 @@ export function camerasAt(net: Network, junction: number): Camera[] {
 
 // Pinhole projection in a fixed 16:9 frame. The map and ground plane use
 // metres east and south, with z measured upwards from the asphalt.
-export const W = 1280, H = 720
-const focal = 900, height = 8.6, pitch = 0.46
-const sin = Math.sin(pitch), cos = Math.cos(pitch)
 export type Pixel = [number, number]
 
 export function project(cam: Camera, x: number, y: number, z = 0): Pixel {
+  const {focal, sin, cos, height} = cam.lens
   const u = x - cam.x, v = y - cam.y
   const forward = cam.dx * u + cam.dy * v
   const scale = focal / Math.max(0.1, forward * cos + (height - z) * sin)
@@ -68,6 +108,7 @@ export function project(cam: Camera, x: number, y: number, z = 0): Pixel {
 
 // Intersection of a pixel ray with the road. A scanline has constant depth.
 export function groundAt(cam: Camera, x: number, y: number) {
+  const {focal, sin, cos, height} = cam.lens
   const slope = (y - H / 2) / focal
   const depth = height / (sin + slope * cos)
   const ahead = depth * (cos - sin * slope), side = depth * (x - W / 2) / focal
