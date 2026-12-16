@@ -6,10 +6,23 @@ import { serves } from '../src/sim/phases.ts'
 import { HZ, light } from '../src/sim/signals.ts'
 import { models, TrafficSimulation, vehiclePose } from '../src/sim/simulation.ts'
 import { controllers, planKey, result, sameDemand } from '../src/sim/backtest.ts'
-import { csvRow } from '../src/sim/export.ts'
+import { comparisonCSV, csvRow } from '../src/sim/export.ts'
 import { presetURL, readPreset } from '../src/preset.ts'
 
 const centroSur = 'cerro-blanco-fray-luis'
+
+test('a city-wide CSV aligns different compass bearings and leaves missing approaches blank', () => {
+  const runs = siteIds.map(id => result(new TrafficSimulation(id), 'fixed'))
+  const [keys, ...rows] = comparisonCSV(runs).split('\r\n').map(row => row.split(','))
+  assert.equal(rows.length, siteIds.length)
+  assert.ok(rows.every(row => row.length === keys.length))
+  const sw = keys.indexOf('avenue_from_sw_left')
+  const west = keys.indexOf('avenue_from_w_left')
+  assert.equal(rows[siteIds.indexOf(centroSur)][sw], '0')
+  assert.equal(rows[siteIds.indexOf(centroSur)][west], '')
+  assert.equal(rows[siteIds.indexOf('constituyentes-pasteur')][sw], '')
+  assert.equal(rows[siteIds.indexOf('constituyentes-pasteur')][west], '0')
+})
 
 test('editing a schedule preserves the warmup and arrival stream and changes the phase order', () => {
   const schedule = '4-11_2-9_1-15_3-7'

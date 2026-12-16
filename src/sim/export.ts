@@ -8,7 +8,7 @@ function cell(value: string | number) {
   return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text
 }
 
-export function csvRow(run: Result, states?: JunctionState[]) {
+function fields(run: Result, states?: JunctionState[]) {
   const { metrics: m, settings: s } = run
   const data: Record<string, string | number> = {
     seconds: m.time, scenario: run.scenario, controller: run.policy, custom_name: run.customName,
@@ -49,10 +49,18 @@ export function csvRow(run: Result, states?: JunctionState[]) {
       data[key + '_left_lamp'] = state.leftLamp ?? ''
     }
   }
+  return data
+}
+
+export function csvRow(run: Result, states?: JunctionState[]) {
+  const data = fields(run, states)
   return { header: Object.keys(data).join(','), line: Object.values(data).map(cell).join(',') }
 }
 
 export function comparisonCSV(runs: Result[]) {
-  const rows = runs.map(run => csvRow(run))
-  return [rows[0].header, ...rows.map(r => r.line)].join('\r\n')
+  // A city-wide batch spans different bearings and three- and four-arm sites.
+  // Leave absent approaches blank so a measured zero remains distinguishable.
+  const rows = runs.map(run => fields(run))
+  const columns = [...new Set(rows.flatMap(row => Object.keys(row)))]
+  return [columns.join(','), ...rows.map(row => columns.map(c => cell(row[c] ?? '')).join(','))].join('\r\n')
 }
