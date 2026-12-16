@@ -16,7 +16,7 @@ import { trafficModels } from './sim/demand.ts'
 import { csvRow } from './sim/export.ts'
 import { clock, policies, profiles } from './labels.ts'
 import { download, resultsPanel } from './results.ts'
-import { presetURL, readPreset, sliders } from './preset.ts'
+import { presetURL, readPreset, sliders, switchPreset } from './preset.ts'
 import type { SliderKey } from './preset.ts'
 import { loadImages, View } from './render/view.ts'
 import type { Lighting } from './render/terrain.ts'
@@ -178,8 +178,9 @@ async function changeScenario(key: ScenarioId) {
   try {
     const image = scenarios[key].site ? await loadPhoto(key) : undefined
     if (version !== request || locked()) return
+    const config = switchPreset(road, key, sim.settings)
     road = key
-    fresh({...sim.settings, schedule: undefined, speedLimit: scenarios[key].limit}, image)
+    fresh(config, image)
     document.body.classList.remove('show-panel')
   } catch (error) {
     console.error(error)

@@ -1,3 +1,5 @@
+import type { Timings } from './signals.ts'
+
 // Local coordinates in metres from the center of the selected crossing.
 // Positive x is grid east, positive y is grid south (UTM zone 14N).
 // Centerline samples approximate the principal movements in the flight imagery.
@@ -19,6 +21,7 @@ export interface Site {
   cross: Road
   layout: Street
   limit: number
+  timing?: Pick<Timings, 'avenueGreen' | 'crossGreen' | 'yellow'>
   northEntryOnly?: boolean
 }
 
@@ -82,6 +85,8 @@ export const sites = {
   },
   'cerro-blanco-fray-luis': {
     district: 'Centro Sur', flight: 'sur', layout: 'four-way', limit: 40,
+    // Apply the field observation to each approach until separate splits are available.
+    timing: {avenueGreen: 17, crossGreen: 17, yellow: 3},
     center: [20.574382,-100.369213], bounds: [83,83,68,68],
     avenue: road('Cerro Blanco', 2, 1.2, [-95,80],[-44,37],[0,0],[40,-34],[87,-63]),
     cross: road('Fray Luis de León', 3, 5.2, [-11,-104],[-15,-62],[-8,-26],[0,0],[16,48],[32,99]),

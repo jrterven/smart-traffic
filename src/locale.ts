@@ -145,8 +145,8 @@ const messages: Record<string, string> = {
   'Arrows show simulated turns. Confirm the installed lights, sequence and times in the field.':
     'Las flechas muestran las vueltas simuladas. Falta verificar en campo las luces instaladas, el orden y los tiempos.',
   'Sources and assumptions': 'Fuentes y supuestos',
-  'Local observation · One approach at a time, including turns. The sequence is provisional.':
-    'Observación local · Pasa un acceso a la vez, incluidas las vueltas. El orden es provisional.',
+  'Field observation · 17 s green and 3 s yellow. The default plan uses these times for each approach, including turns. The order is provisional.':
+    'Medición en campo · 17 s de verde y 3 s de amarillo. El plan inicial usa estos tiempos para cada acceso por turno, incluidas las vueltas. El orden es provisional.',
   'Historical reference · The four vehicle phases follow the 2008 UAQ study.':
     'Referencia histórica · Las cuatro fases vehiculares siguen el estudio de la UAQ de 2008.',
   'Historical reference · The side approaches alternate as in the 2008 UAQ study. Left turns from Constituyentes are excluded under mapped restrictions.':

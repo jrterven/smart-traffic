@@ -10,7 +10,7 @@ import { approachLabel } from './labels.ts'
 import { t } from './locale.ts'
 
 const notes: Partial<Record<SiteId, string>> = {
-  'cerro-blanco-fray-luis': 'Local observation · One approach at a time, including turns. The sequence is provisional.',
+  'cerro-blanco-fray-luis': 'Field observation · 17 s green and 3 s yellow. The default plan uses these times for each approach, including turns. The order is provisional.',
   'constituyentes-pasteur': 'Historical reference · The four vehicle phases follow the 2008 UAQ study.',
   'constituyentes-corregidora': 'Estimated plan · A mapped left turn from the west has its own interval.',
   'constituyentes-20-noviembre': 'Historical reference · The side approaches alternate as in the 2008 UAQ study. Left turns from Constituyentes are excluded under mapped restrictions.',

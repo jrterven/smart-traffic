@@ -6,7 +6,7 @@ import { scenarios } from './sim/network.ts'
 import type { ScenarioId } from './sim/network.ts'
 import { scheduledPhases, sitePlans } from './sim/phases.ts'
 import type { SiteId } from './sim/queretaro.ts'
-import { defaults } from './sim/simulation.ts'
+import { defaults, defaultsFor } from './sim/simulation.ts'
 import type { Settings } from './sim/simulation.ts'
 
 type Slider = [string, number, number, number, string]
@@ -28,6 +28,13 @@ export type SliderKey = keyof typeof sliders
 
 const keys = Object.keys(sliders) as SliderKey[]
 
+export function switchPreset(from: ScenarioId, to: ScenarioId, settings: Settings): Settings {
+  // Keep shared sliders between generic plans, but isolate local measurements.
+  const {avenueGreen, crossGreen, yellow} = scenarios[to].site?.timing ??
+    (scenarios[from].site?.timing ? defaults : settings)
+  return {...settings, schedule: undefined, speedLimit: scenarios[to].limit, avenueGreen, crossGreen, yellow}
+}
+
 export function readPreset(params: URLSearchParams, scenario: ScenarioId) {
   function number(key: string, min: number, max: number, increment: number, fallback: number) {
     const raw = params.get(key)?.trim()
@@ -35,7 +42,7 @@ export function readPreset(params: URLSearchParams, scenario: ScenarioId) {
     const step = (value - min) / increment
     return raw && value >= min && value <= max && Math.abs(step - Math.round(step)) < 1e-7 ? value : fallback
   }
-  const settings = {...defaults, speedLimit: scenarios[scenario].limit}
+  const settings = defaultsFor(scenario)
   for (const key of keys) {
     const [,min,max,step] = sliders[key]
     settings[key] = number(key, min, max, step, settings[key])

@@ -6,7 +6,7 @@ import { comparisonCSV } from '../src/sim/export.ts'
 import { scenarios } from '../src/sim/network.ts'
 import type { ScenarioId } from '../src/sim/network.ts'
 import { siteIds } from '../src/sim/queretaro.ts'
-import { defaults } from '../src/sim/simulation.ts'
+import { defaultsFor } from '../src/sim/simulation.ts'
 
 const {positionals, values} = parseArgs({
   allowPositionals: true,
@@ -28,7 +28,7 @@ if (!Number.isInteger(density) || density < 0 || density > 100) throw new RangeE
 const ids = requested === 'queretaro' ? siteIds : [requested as ScenarioId]
 const results = []
 for (const id of ids) {
-  const job = compare(id, {...defaults, speedLimit: scenarios[id].limit, seed, density, model}, seconds)
+  const job = compare(id, {...defaultsFor(id), seed, density, model}, seconds)
   let part = job.next()
   while (!part.done) part = job.next()
   results.push(...part.value)

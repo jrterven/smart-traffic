@@ -1,4 +1,4 @@
-import { coordinates, network } from './network.ts'
+import { coordinates, network, scenarios } from './network.ts'
 import type { Approach, Lane, Network, ScenarioId, Stop, Turn } from './network.ts'
 import { advance, currentPhase, DT, fixed, HZ, light, phaseIndex } from './signals.ts'
 import type { Action, Controller, Detector, JunctionState, Signal, Timings } from './signals.ts'
@@ -24,6 +24,11 @@ export const defaults: Settings = {
   density: 60, speedLimit: 50, sideDemand: 55, heavy: 12, headway: 1.4,
   turns: 25, leftTurns: 25, variation: 12, seed: 42, model: 'urban',
   avenueGreen: 26, crossGreen: 18, turnGreen: 10, yellow: 3,
+}
+
+export function defaultsFor(id: ScenarioId): Settings {
+  const {limit, site} = scenarios[id]
+  return {...defaults, speedLimit: limit, ...site?.timing}
 }
 
 export const models = {
@@ -101,6 +106,7 @@ export function vehiclePose(v: Vehicle, fraction = 1) {
 
 export class TrafficSimulation {
   readonly scenario: ScenarioId
+  private readonly baseline: Settings
   network: Network
   settings: Settings
   controller: Controller
@@ -124,7 +130,8 @@ export class TrafficSimulation {
   constructor(id: ScenarioId = 'central', settings: Partial<Settings> = {}, controller: Controller = fixed) {
     this.scenario = id
     this.network = network(id)
-    this.settings = { ...defaults, speedLimit: this.network.scenario.limit, ...settings }
+    this.baseline = defaultsFor(id)
+    this.settings = { ...this.baseline, ...settings }
     this.controller = controller
     this.reset()
   }
@@ -237,7 +244,7 @@ export class TrafficSimulation {
 
   step(actions?: readonly Action[]) {
     const states = this.observe()
-    const timing = this.tick < 0 ? defaults : this.settings
+    const timing = this.tick < 0 ? this.baseline : this.settings
     const occupied = states.map(state => state.occupied)
     const requests = states.map((state, i) => this.tick < 0 ? fixed({...state, timing}) : actions?.[i] ?? this.controller(state))
     if (requests.some(a => a !== 'avenue' && a !== 'cross' && a !== 'next')) throw new TypeError('Expected avenue, cross or next.')

@@ -33,12 +33,14 @@ Photo © geografia_en_viz via [OpenAerialMap](https://api.openaerialmap.org/meta
 
 **Cerro Blanco × Fray Luis de León** follows a local observation of one incoming approach at a time, turns included. The [municipal works report](https://municipiodequeretaro.gob.mx/wp-content/uploads/avancefisicofinancieromarzo2020.pdf#page=46) documents signal installation. The default sequence and the assignment of left arrows to all four approaches are assumptions. Each row below opens one incoming direction for through traffic, protected left turns and normal right turns. Approaches are labeled by **origin** on the north-up map. A southwest approach travels northeast.
 
-| Default phase | Incoming street | From | Modeled green |
-| --- | --- | --- | --- |
-| 1 | Cerro Blanco | SW | 26 s |
-| 2 | Fray Luis de León | N | 18 s |
-| 3 | Cerro Blanco | NE | 26 s |
-| 4 | Fray Luis de León | S | 18 s |
+The default plan uses a field observation of 17 seconds of green and 3 seconds of yellow reported on December 16, 2026. Applying that measurement to all four approaches is a modeling assumption. The default fixed cycle takes at least 84 seconds, including at least one second of all red after each yellow. Clearance can take longer if vehicles are still crossing.
+
+| Default phase | Incoming street | From | Green | Yellow |
+| --- | --- | --- | --- | --- |
+| 1 | Cerro Blanco | SW | 17 s | 3 s |
+| 2 | Fray Luis de León | N | 17 s | 3 s |
+| 3 | Cerro Blanco | NE | 17 s | 3 s |
+| 4 | Fray Luis de León | S | 17 s | 3 s |
 
 **Other crossings.** Three plans use the historical phase descriptions in [Gabriela Inzunza Gómez, UAQ, June 2008, chapter 4, figures 4.2–4.4](https://ri-ng.uaq.mx/bitstream/123456789/6834/1/RI000805.pdf#page=67). We omit U-turns and exclude historical movements where more recent mapping indicates a restriction. [Reported changes at Pasteur](https://www.nmas.com.mx/queretaro/movilidad/confirman-sincronizacion-del-cruce-constituyentespasteur-para-proteger-a-los-peatones/) also show why pedestrian and turning phases need fresh verification. The table lists simulated sequences, including simplified movements on streets with multiple branches.
 

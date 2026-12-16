@@ -7,9 +7,43 @@ import { HZ, light } from '../src/sim/signals.ts'
 import { models, TrafficSimulation, vehiclePose } from '../src/sim/simulation.ts'
 import { controllers, planKey, result, sameDemand } from '../src/sim/backtest.ts'
 import { comparisonCSV, csvRow } from '../src/sim/export.ts'
-import { presetURL, readPreset } from '../src/preset.ts'
+import { presetURL, readPreset, switchPreset } from '../src/preset.ts'
 
 const centroSur = 'cerro-blanco-fray-luis'
+
+test('Cerro Blanco uses 17 s green and 3 s yellow on all four approaches', () => {
+  const sim = new TrafficSimulation(centroSur, {density: 0})
+  // Warmup starts 9 s into the first green and advances 48 s on the site plan.
+  const [warm] = sim.observe()
+  assert.deepEqual([warm.phaseIndex, warm.stage, warm.elapsed], [2, 'green', 15])
+  sim.reset(42, 0)
+  for (const from of ['SW', 'N', 'NE', 'S']) {
+    for (const [stage, seconds] of [['green', 17], ['yellow', 3], ['clearance', 1]] as const) {
+      const [state] = sim.observe()
+      assert.equal(state.stage, stage)
+      assert.equal(state.elapsed, 0)
+      const open = state.approaches.filter(a => a.lamp !== 'red')
+      assert.deepEqual(open.map(a => [a.from, a.leftLamp]), stage === 'clearance' ? [] : [[from, stage]])
+      for (let tick = 0; tick < seconds * HZ; tick++) sim.step()
+    }
+  }
+  assert.equal(sim.time, 84)
+  assert.equal(sim.observe()[0].phaseIndex, 0)
+})
+
+test('Cerro Blanco timings are local defaults and explicit presets still take precedence', () => {
+  const other = 'centro-sur-fray-luis'
+  const original = readPreset(new URLSearchParams('seed=71&density=45'), other).settings
+  const local = switchPreset(other, centroSur, original)
+  assert.deepEqual(local, {...original, speedLimit: 40, avenueGreen: 17, crossGreen: 17, yellow: 3, schedule: undefined})
+  assert.deepEqual(switchPreset(centroSur, other, local), {...original, schedule: undefined})
+  const empty = readPreset(new URLSearchParams(), centroSur).settings
+  assert.deepEqual(empty, new TrafficSimulation(centroSur).settings)
+  const params = new URLSearchParams('avenueGreen=26&crossGreen=18&yellow=4')
+  const {settings} = readPreset(params, centroSur)
+  assert.deepEqual(new TrafficSimulation(centroSur, settings).settings,
+    {...empty, avenueGreen: 26, crossGreen: 18, yellow: 4})
+})
 
 test('a city-wide CSV aligns different compass bearings and leaves missing approaches blank', () => {
   const runs = siteIds.map(id => result(new TrafficSimulation(id), 'fixed'))
