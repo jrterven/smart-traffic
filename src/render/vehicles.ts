@@ -1,5 +1,4 @@
-import { coordinates } from '../sim/network.ts'
-import { models } from '../sim/simulation.ts'
+import { models, vehiclePose } from '../sim/simulation.ts'
 import type { Kind, Vehicle } from '../sim/simulation.ts'
 import { box, glow, surface } from './terrain.ts'
 import type { Context } from './terrain.ts'
@@ -107,8 +106,7 @@ function beams() {
 const beam = beams()
 
 export function drawHeadlights(c: Context, v: Vehicle, fraction: number) {
-  const pos = v.previous + (v.position - v.previous) * fraction
-  const {x, y, angle} = coordinates(v.lane, pos, v.turn)
+  const {x, y, angle} = vehiclePose(v, fraction)
   c.save()
   c.translate(x, y)
   c.rotate(angle)
@@ -118,7 +116,7 @@ export function drawHeadlights(c: Context, v: Vehicle, fraction: number) {
 
 export function drawVehicle(c: Context, v: Vehicle, fraction: number, dark: boolean, blink: boolean) {
   const { width: h, length: w } = models[v.kind]
-  const {x, y, angle} = coordinates(v.lane, v.previous + (v.position - v.previous) * fraction, v.turn)
+  const {x, y, angle} = vehiclePose(v, fraction)
   c.save()
   c.translate(x + 0.39, y + 0.43)
   c.rotate(angle)
@@ -138,8 +136,9 @@ export function drawVehicle(c: Context, v: Vehicle, fraction: number, dark: bool
     }
   }
   const approach = v.lane.stops[v.next]
-  if (blink && (v.turn || (v.next === v.turnAt && approach && approach.at - v.position < 20))) {
-    for (const k of [-1, 1]) glow(c, k * (w / 2 - 0.15), h / 2 - 0.15, 0.66, '#ffb60a', 1)
+  if (blink && (v.turn || v.clearing || (v.next === v.turnAt && approach && approach.at - v.position < 20))) {
+    const side = (v.intent ?? v.clearing?.turn)?.side === 'left' ? -1 : 1
+    for (const k of [-1, 1]) glow(c, k * (w / 2 - 0.15), side * (h / 2 - 0.15), 0.66, '#ffb60a', 1)
   }
   c.restore()
 }

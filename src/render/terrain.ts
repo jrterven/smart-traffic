@@ -57,7 +57,7 @@ export function noise(c: Context, random: () => number) {
   c.restore()
 }
 
-export function arrow(c: Context, x: number, y: number, dir: number, right: boolean, through: boolean) {
+export function arrow(c: Context, x: number, y: number, dir: number, right: boolean, through: boolean, left = false) {
   c.save()
   c.translate(x, y)
   if (dir === -1) c.rotate(Math.PI)
@@ -72,12 +72,16 @@ export function arrow(c: Context, x: number, y: number, dir: number, right: bool
   if (through) {
     c.fill(new Path2D('M2.1 0 L.45 -.53 L.81 0 L.45 .53 Z'))
   }
-  if (right) {
+  for (const side of [1, -1]) {
+    if (!(side === 1 ? right : left)) continue
+    c.save()
+    c.scale(1, side)
     c.beginPath()
     c.moveTo(-0.8, 0)
     c.quadraticCurveTo(-0.1, 0, -0.1, 0.73)
     c.stroke()
     c.fill(new Path2D('M-.1 1.28 L-.57 .43 L-.1 .61 L.37 .43 Z'))
+    c.restore()
   }
   c.restore()
 }

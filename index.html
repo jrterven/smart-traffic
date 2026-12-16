@@ -56,10 +56,15 @@
           </div>
           <button class="hud icon-button" aria-label="Expand map" title="Expand map (F)" id="expand"><i data-icon="Maximize"></i></button>
         </div>
+        <button class="hud" id="phase-status" hidden aria-expanded="false" aria-controls="inspect">
+          <i></i><b></b><span></span><i data-icon="ChevronRight"></i>
+        </button>
         <div class="hud" id="inspect" hidden>
           <div><strong id="junction"></strong><button id="dismiss" class="icon-button" aria-label="Close junction"><i data-icon="X"></i></button></div>
           <div id="avenue-info"></div><div id="cross-info"></div>
+          <div id="approach-list" hidden></div>
           <small id="phase"></small>
+          <button id="show-plan" hidden>View signal plan<i data-icon="ChevronRight"></i></button>
         </div>
         <div class="compass">
           <div class="north">N<svg width="23" height="22" viewBox="0 0 22 22"><path fill="#fff" d="M11 1 2 21l9-5 9 5Z"/><path fill="#acaeb2" d="M11 1v15l9 5Z"/></svg></div>
@@ -113,7 +118,7 @@
           <button class="field" id="vehicles"><i data-icon="SlidersHorizontal"></i>Vehicle settings<i data-icon="ChevronRight"></i></button>
         </section>
         <section class="experiment">
-          <h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01" stroke-width="3"/><path d="m3 5 2 2M3 10l2 2M3 15l2 2M21 5l-2 2m2 3-2 2m2 3-2 2"/></svg>Signal control</h3>
+          <h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01" stroke-width="3"/><path d="m3 5 2 2M3 10l2 2M3 15l2 2M21 5l-2 2m2 3-2 2m2 3-2 2"/></svg>Signal control<button id="signal-plan" hidden>Phases<i data-icon="ChevronRight"></i></button></h3>
           <div class="menu-anchor">
             <button class="field" id="algorithm" data-menu="policies" aria-expanded="false"><i data-icon="Timer"></i><span>Fixed time</span><i data-icon="ChevronDown"></i></button>
             <div class="popover" id="policies" hidden></div>
@@ -121,6 +126,7 @@
           <div id="custom-info" hidden></div>
           <div data-slider="avenueGreen"></div>
           <div data-slider="crossGreen"></div>
+          <div data-slider="turnGreen" hidden></div>
           <div data-slider="yellow"></div>
         </section>
         <section>
@@ -137,6 +143,20 @@
         </div>
       </aside>
     </main>
+    <dialog id="plan-dialog" aria-labelledby="plan-title">
+      <div class="dialog-title"><h2 id="plan-title">Signal plan</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
+      <h3 id="plan-site"></h3>
+      <p id="plan-source"></p>
+      <ol id="phase-list"></ol>
+      <p id="plan-timing"></p>
+      <p>Arrows show simulated turns. Confirm the installed lights, sequence and times in the field.</p>
+      <a href="https://github.com/jrterven/smart-traffic/blob/main/docs/queretaro.md#signal-plans" target="_blank" rel="noopener">Sources and assumptions<i data-icon="ArrowUpRight"></i></a>
+      <div id="plan-actions" class="dialog-buttons">
+        <button class="action" id="default-phases">Restore plan</button>
+        <button class="action" id="edit-phases">Edit order and times</button>
+        <button class="action primary" id="save-phases" hidden>Apply plan</button>
+      </div>
+    </dialog>
     <dialog id="reference">
       <div class="dialog-title"><h2 id="photo-title"></h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
       <div id="photo-container"></div>
@@ -150,6 +170,7 @@
       <div data-slider="speedLimit"></div>
       <div data-slider="heavy"></div>
       <div data-slider="turns"></div>
+      <div data-slider="leftTurns" hidden></div>
       <div data-slider="variation"></div>
       <div data-slider="headway"></div>
       <div data-slider="sideDemand"></div>
@@ -187,6 +208,10 @@
           <div id="roads-report"></div>
           <p id="count-note"></p>
           <div class="scroll-table"><table id="junction-report"></table></div>
+        </section>
+        <section id="movements" hidden>
+          <h3>Movements by approach</h3>
+          <div class="scroll-table"><table id="movement-report"></table></div>
         </section>
         <details><summary>Run details</summary><div id="report"></div>
           <p>Speed and accumulated wait are averages over vehicles currently in the network. Stopped vehicles travel below 0.5 m/s.</p>

@@ -46,15 +46,15 @@ export function result(sim: TrafficSimulation, policy: Policy, stopped = false, 
 }
 
 export function sameDemand(a: Result, b: Result) {
-  const inputs = ['model', 'seed', 'density', 'speedLimit', 'sideDemand', 'heavy', 'turns', 'variation', 'headway'] as const
+  const inputs = ['model', 'seed', 'density', 'speedLimit', 'sideDemand', 'heavy', 'turns', 'leftTurns', 'variation', 'headway'] as const
   return a.scenario === b.scenario && a.metrics.time === b.metrics.time &&
     a.metrics.offered === b.metrics.offered && a.metrics.demandId === b.metrics.demandId &&
     inputs.every(key => a.settings[key] === b.settings[key])
 }
 
 export function planKey(run: Result) {
-  const {avenueGreen, crossGreen, yellow} = run.settings
-  return JSON.stringify([run.policy, run.customName, avenueGreen, crossGreen, yellow])
+  const {avenueGreen, crossGreen, turnGreen, yellow, schedule} = run.settings
+  return JSON.stringify([run.policy, run.customName, schedule ?? [avenueGreen, crossGreen, turnGreen], yellow])
 }
 
 // History is newest first. Keep the selected run and one row per distinct plan.

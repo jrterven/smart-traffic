@@ -120,6 +120,55 @@ const messages: Record<string, string> = {
   'Speed limit': 'Límite de velocidad',
   'Vehicle settings': 'Configurar vehículos',
   'Signal control': 'Control de semáforos',
+  'Signal plan': 'Plan semafórico',
+  'Edit order and times': 'Editar orden y tiempos',
+  'Apply plan': 'Aplicar plan',
+  'Restore plan': 'Restaurar plan',
+  'Move up': 'Subir',
+  'Move down': 'Bajar',
+  'Custom plan': 'Plan ajustado',
+  'Reorder phases and set green intervals in seconds (5–180). Closing discards edits.':
+    'Cambia el orden y los segundos de verde (5–180). Al cerrar sin aplicar se descartan los cambios.',
+  'View signal plan': 'Ver plan semafórico',
+  'Phase': 'Fase',
+  'Phases': 'Fases',
+  'From': 'Desde',
+  'W': 'O', 'NW': 'NO', 'SW': 'SO',
+  'Both directions': 'Ambos sentidos',
+  'Left': 'Izquierda',
+  'Through': 'De frente',
+  'Right': 'Derecha',
+  'Movements by approach': 'Movimientos por acceso',
+  'Green with turn arrow': 'Verde con flecha de vuelta',
+  'Left turns from inner lane': 'Vueltas a la izquierda desde el carril interior',
+  'Left turns from south Pasteur': 'Vueltas a la izquierda desde el sur de Pasteur',
+  'Arrows show simulated turns. Confirm the installed lights, sequence and times in the field.':
+    'Las flechas muestran las vueltas simuladas. Falta verificar en campo las luces instaladas, el orden y los tiempos.',
+  'Sources and assumptions': 'Fuentes y supuestos',
+  'Local observation · One approach at a time, including turns. The sequence is provisional.':
+    'Observación local · Pasa un acceso a la vez, incluidas las vueltas. El orden es provisional.',
+  'Historical reference · The four vehicle phases follow the 2008 UAQ study.':
+    'Referencia histórica · Las cuatro fases vehiculares siguen el estudio de la UAQ de 2008.',
+  'Historical reference · The side approaches alternate as in the 2008 UAQ study. Left turns from Constituyentes are excluded under mapped restrictions.':
+    'Referencia histórica · Los accesos laterales se alternan como en el estudio de la UAQ de 2008. Se excluyen las izquierdas desde Constituyentes por las restricciones cartográficas.',
+  'Historical reference · The side street has two turn phases from the 2008 UAQ study. The mapped restrictions exclude left turns from Constituyentes.':
+    'Referencia histórica · La transversal conserva dos fases de vuelta del estudio de la UAQ de 2008. Las restricciones cartográficas excluyen las izquierdas desde Constituyentes.',
+  'Estimated plan · A mapped left turn from the west has its own interval.':
+    'Plan estimado · La vuelta a la izquierda desde el poniente, indicada en el mapa, tiene su propio intervalo.',
+  'Estimated plan · Vehicles from the south must turn. Traffic from the northwest continues straight.':
+    'Plan estimado · Los vehículos del sur deben dar vuelta. Los del noroeste siguen de frente.',
+  'Estimated plan · Corregidora carries northbound traffic only.':
+    'Plan estimado · En Corregidora solo se circula hacia el norte.',
+  'Estimated plan · The side street ends at a T. Only the right turn is modeled from that approach.':
+    'Plan estimado · La transversal termina en T. Desde ese acceso solo se simula la vuelta a la derecha.',
+  'Estimated plan · Two alternating streets. There is no confirmed sequence for this site.':
+    'Plan estimado · Se alternan las dos vialidades. Falta confirmar la secuencia de este cruce.',
+  'Green': 'Verde',
+  'Green time per phase.': 'Se muestra el tiempo de verde por fase.',
+  'Maximum green time per phase.': 'Se muestra el tiempo máximo de verde por fase.',
+  'Adaptive': 'Variable',
+  'All red until clear': 'Todo en rojo hasta liberar el cruce',
+  'Previous simulation version': 'Versión anterior del simulador',
   'Fixed time': 'Tiempos fijos',
   'Preset green times for each street': 'Cada calle tiene un tiempo de verde fijo',
   'Green wave': 'Onda verde',

@@ -107,7 +107,8 @@ export function siteTerrain(net: Network, photo: HTMLImageElement, images: Image
         c.save()
         c.translate(p.x, p.y)
         c.rotate(p.angle)
-        arrow(c, 0, 0, dir, !!lane.stops[0]?.turn, !lane.stops[0]?.mustTurn)
+        const [stop] = lane.stops
+        arrow(c, 0, 0, dir, !!stop.turn, !stop.mustTurn, !!stop.left)
         c.restore()
       }
       const line = path(start, 0)

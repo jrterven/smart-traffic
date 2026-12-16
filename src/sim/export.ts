@@ -13,7 +13,8 @@ export function csvRow(run: Result, states?: JunctionState[]) {
   const data: Record<string, string | number> = {
     seconds: m.time, scenario: run.scenario, controller: run.policy, custom_name: run.customName,
     seed: s.seed, model: s.model, density: s.density, speed_limit_kmh: s.speedLimit,
-    side_pct: s.sideDemand, heavy_pct: s.heavy, turn_pct: s.turns, variation_pct: s.variation,
+    side_pct: s.sideDemand, heavy_pct: s.heavy, turn_pct: s.turns, left_turn_pct: s.leftTurns ?? '',
+    turn_green_s: s.turnGreen ?? '', phase_schedule: s.schedule ?? '', variation_pct: s.variation,
     headway_s: s.headway, avenue_s: s.avenueGreen, cross_s: s.crossGreen, yellow_s: s.yellow,
     active: m.active, stopped: m.stopped, mean_speed_kmh: m.meanSpeed.toFixed(3),
     mean_wait_s: m.meanWait.toFixed(3), completed: m.completed, admitted: m.admitted,
@@ -30,7 +31,23 @@ export function csvRow(run: Result, states?: JunctionState[]) {
     const prefix = 'j' + (id + 1)
     data[prefix + '_avenue'] = avenue
     data[prefix + '_cross'] = cross
-    if (states) data[prefix + '_queue'] = states[id].avenue.queued + states[id].cross.queued
+    if (states) {
+      const state = states[id]
+      data[prefix + '_queue'] = state.avenue.queued + state.cross.queued
+      data[prefix + '_phase'] = state.phaseIndex + 1
+      data[prefix + '_stage'] = state.stage
+    }
+  }
+  for (const a of m.byApproach ?? []) {
+    const key = a.axis + '_from_' + a.from.toLowerCase()
+    data[key + '_left'] = a.left
+    data[key + '_through'] = a.through
+    data[key + '_right'] = a.right
+    const state = states?.[0].approaches.find(d => d.axis === a.axis && d.dir === a.dir)
+    if (state) {
+      data[key + '_lamp'] = state.lamp
+      data[key + '_left_lamp'] = state.leftLamp ?? ''
+    }
   }
   return { header: Object.keys(data).join(','), line: Object.values(data).map(cell).join(',') }
 }

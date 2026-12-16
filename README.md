@@ -10,9 +10,11 @@ Photo © Luis Sierra via [OpenAerialMap](https://api.openaerialmap.org/meta/69af
 
 ## Explore Querétaro
 
-Open the location menu beside **Smart Traffic**. Choose a crossing, click its center to inspect both approaches, then open **Aerial photo** to compare the simulated junction with the source photograph. The dialog includes the acquisition date, attribution and a Google Maps link. Copy the page URL to share the location and language. Changing languages restarts the simulation.
+Open the location menu beside **Smart Traffic**. Choose a crossing, click its center to inspect each incoming direction, then open **Aerial photo** to compare the simulated junction with the source photograph. The dialog includes the acquisition date, attribution and a Google Maps link. Copy the page URL to share the location and language. Changing languages restarts the simulation.
 
-Each crossing runs independently. Compare **Fixed time**, **Vehicle actuated**, **Wait priority** and a **Custom controller**. The [site catalog](docs/queretaro.md) lists all ten locations, assumptions, data sources and validation needs. The traffic and signal plans are synthetic.
+Try [Cerro Blanco × Fray Luis de León](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis) for one approach at a time with turn arrows. Select **Phases → Edit order and times** to test a measured sequence. The simulator retains the traffic and active movement from a common 48-second warmup, so the clock can start mid-cycle. Click the phase indicator to see queues and permissions by origin. **Results** breaks down movements into left, through and right.
+
+Each crossing runs independently. Compare **Fixed time**, **Vehicle actuated**, **Wait priority** and a **Custom controller**. The [site catalog and signal plans](docs/queretaro.md#signal-plans) separate local observations, historical references and estimates. All timings and traffic are experimental. The current municipal programs still need verification.
 
 ## Backtest a controller
 
@@ -24,7 +26,7 @@ Each crossing runs independently. Compare **Fixed time**, **Vehicle actuated**, 
 
 [![Comparison of vehicle counts by street, blocked arrivals and stopped time](docs/backtest.webp)](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35)
 
-The example passes 361 unique vehicles with fixed timing and 371 with vehicle actuation. The latter adds 16 on Constituyentes while serving six fewer on Luis Pasteur. Both plans block 36 attempted arrivals. These are simulation results from one seed. Check each street, delay and blocked demand across multiple seeds before drawing conclusions. The background uses the same credited imagery as the main preview.
+The example passes 326 unique vehicles with both fixed timing and vehicle actuation, including 227 on Constituyentes and 99 on Luis Pasteur. Wait priority passes 311 and blocks 46 attempted arrivals, five fewer blocked than fixed timing. These are simulation results from one seed. Check each street, delay and blocked demand across multiple seeds before drawing conclusions. The background uses the same credited imagery as the main preview.
 
 See [traffic models, counting rules and CSV fields](docs/controllers.md#traffic-models) for the experimental protocol.
 
@@ -41,7 +43,7 @@ Every test corridor has four independently controlled junctions. Traffic keeps r
 | Market Street | Four lanes | Alternating one-way side streets | 40 km/h |
 | Garden Lane | Two lanes | Local streets with two T-junctions | 30 km/h |
 
-**Traffic model** selects mixed urban, uniform, Poisson, platoons, rush hour or event traffic. **Traffic density** controls the base arrival rate. **Vehicle settings** adjusts the speed limit, bus and truck share, right-turn probability, speed variation, following time and side street demand. Experiment inputs lock from Start through Stop, including pauses.
+**Traffic model** selects mixed urban, uniform, Poisson, platoons, rush hour or event traffic. **Traffic density** controls the base arrival rate. **Vehicle settings** adjusts the speed limit, bus and truck share, turn probabilities, speed variation, following time and side street demand. Experiment inputs lock from Start through Stop, including pauses.
 
 **Signal control** starts with fixed green times for the avenue and the cross streets. Green wave offsets the phases for eastbound movement. Vehicle actuated reacts to vehicles within 45 m of the next stop line. Wait priority considers accumulated waiting time. Custom controller runs the editable [queue-based example](src/sim/custom.ts) or your registered function.
 
@@ -90,9 +92,9 @@ Open the local URL printed by Vite. All fonts, imagery and code ship with the ap
 
 ## Model and scope
 
-The simulation advances in 50 ms steps. It models cars, SUVs, vans, trucks and buses, acceleration and braking, vehicle following, right turns, downstream storage and queues. Vehicles may go straight or take one right turn. Turns are mandatory at the ends of T-junctions. Signal changes include yellow and an all-red clearance interval.
+The simulation advances in 50 ms steps. It models cars, SUVs, vans, trucks and buses, acceleration and braking, vehicle following, downstream storage and queues. Vehicles may go straight or take one turn. Selected city approaches include protected left turns. Turns are mandatory at the ends of T-junctions. Signal changes include yellow and an all-red clearance interval.
 
-This is an experimental simulator with synthetic demand. Road geometry at city sites is approximate. Lane configurations, driver parameters and timings need local validation. Pedestrians, lane changes, left turns, detailed tire dynamics and collision physics are outside this version. Crosswalks and parked vehicles are scenery. Use the results to explore hypotheses in the model.
+This is an experimental simulator with synthetic demand. Road geometry at city sites is approximate. Lane configurations, driver parameters and timings need local validation. Pedestrians, lane changes, U-turns, detailed tire dynamics and collision physics are outside this version. Crosswalks and parked vehicles are scenery. Use the results to explore hypotheses in the model.
 
 The [controller API](docs/controllers.md) exposes reset, observations, action requests and fixed steps for a future reinforcement learning adapter. This release does not include training, a reward function or a Gymnasium environment.
 

@@ -155,12 +155,16 @@ test('turn paths connect to the correct receiving lanes without jumps', () => {
     assert.equal(net.junctions.length, net.scenario.site ? 1 : 4)
     for (const lane of net.lanes) for (const stop of lane.stops) {
       if (stop.mustTurn) assert.ok(stop.turn)
-      const t = stop.turn
-      if (!t) continue
-      const end = coordinates(lane, t.start + t.radius * Math.PI / 2, t)
-      const next = coordinates(t.lane, t.end)
-      assert.ok(Math.hypot(end.x - next.x, end.y - next.y) < 1e-8)
-      assert.ok(Math.cos(end.angle - next.angle) > 0.9999)
+      for (const t of [stop.turn, stop.left]) {
+        if (!t) continue
+        const start = coordinates(lane, t.start)
+        const end = coordinates(lane, t.start + t.radius * Math.PI / 2, t)
+        const next = coordinates(t.lane, t.end)
+        assert.ok(Math.hypot(end.x - next.x, end.y - next.y) < 1e-8)
+        assert.ok(Math.cos(end.angle - next.angle) > 0.9999)
+        const direction = Math.sin(end.angle - start.angle)
+        assert.ok(t.side === 'left' ? direction < 0 : direction > 0)
+      }
     }
   }
 })
@@ -189,7 +193,7 @@ for (const id of roads) for (const [name, settings, controller] of trials) {
       for (const v of sim.vehicles) {
         groups[v.lane.id].push(v)
         if (v.passing && !inBox.has(v.id)) {
-          assert.notEqual(light(sim.signals[v.passing.id], v.lane.axis), 'red')
+          assert.notEqual(light(sim.signals[v.passing.id], v.lane.axis, v.lane.dir, v.turn?.side === 'left'), 'red')
         }
       }
       for (const group of groups) {

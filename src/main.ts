@@ -21,6 +21,7 @@ import type { SliderKey } from './preset.ts'
 import { loadImages, View } from './render/view.ts'
 import type { Lighting } from './render/terrain.ts'
 import { localizePage, spanish, t } from './locale.ts'
+import { setSitePanel, showPlan, updateSitePanel } from './phasePanel.ts'
 
 const icons = { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Dices, Infinity: InfinityIcon, Link2, Route, Square,
@@ -81,7 +82,8 @@ function updateSlider(name: SliderKey) {
   get('output[for=' + name + ']').textContent = value + unit
   const site = sim.network.scenario.site
   const street = name === 'avenueGreen' ? site?.avenue : name === 'crossGreen' ? site?.cross : undefined
-  const caption = street ? (spanish ? 'Verde en ' + street.name : street.name + ' green') : t(label)
+  const caption = street ? (spanish ? 'Verde en ' + street.name : street.name + ' green')
+    : t(name === 'leftTurns' && site?.northEntryOnly ? 'Left turns from south Pasteur' : label)
   get('label[for=' + name + ']').textContent = policy === 'actuated' && name.endsWith('Green')
     ? (spanish ? caption.replace('Verde', 'Verde máx.') : 'Max. ' + (street ? caption : caption.toLowerCase())) : caption
 }
@@ -142,12 +144,16 @@ function pickPolicy(key: Policy) {
   selectOption('#policies', key)
   updateSlider('avenueGreen')
   updateSlider('crossGreen')
+  updateSlider('turnGreen')
   const info = get('#custom-info')
   info.hidden = key !== 'custom'
   info.textContent = t(!userPolicy
     ? 'Running the queue example. Edit src/sim/custom.ts or connect a function with the Controller API.'
     : 'Your registered controller is active.')
-  get('[data-slider=avenueGreen]').hidden = get('[data-slider=crossGreen]').hidden = key === 'custom' || key === 'wait'
+  const hideGreen = key === 'custom' || key === 'wait' || !!sim.settings.schedule
+  get('[data-slider=avenueGreen]').hidden = get('[data-slider=crossGreen]').hidden = hideGreen
+  get('[data-slider=turnGreen]').hidden = hideGreen || !sim.network.plan.some(p => p.extension)
+  get('#signal-plan').replaceChildren(t(sim.settings.schedule ? 'Custom plan' : 'Phases'), icon('ChevronRight'))
 }
 for (const key of Object.keys(policies) as Policy[]) {
   const [name, description] = policies[key]
@@ -173,7 +179,7 @@ async function changeScenario(key: ScenarioId) {
     const image = scenarios[key].site ? await loadPhoto(key) : undefined
     if (version !== request || locked()) return
     road = key
-    fresh({...sim.settings, speedLimit: scenarios[key].limit}, image)
+    fresh({...sim.settings, schedule: undefined, speedLimit: scenarios[key].limit}, image)
     document.body.classList.remove('show-panel')
   } catch (error) {
     console.error(error)
@@ -199,6 +205,8 @@ function locationInfo() {
   get('#scenario b').textContent = name
   get('#scenario small').textContent = site ? 'Querétaro, MX' : t('Test corridors')
   get('#credit').hidden = get('#aerial').hidden = !site
+  get('[data-slider=leftTurns]').hidden = !sim.network.approaches.some(a => a.left)
+  setSitePanel(road, !!site)
   get('[data-option=wave]').hidden = !!site
   document.body.classList.toggle('city', !!site)
   document.title = name + ' — Smart Traffic'
@@ -248,6 +256,17 @@ view.select = id => {
   readout()
 }
 on('#dismiss', () => view.select(-1))
+on('#phase-status', () => view.select(0))
+function openPlan() {
+  showPlan(sim, policy, locked(), schedule => {
+    if (locked()) return
+    sim.settings.schedule = schedule
+    pickPolicy(policy)
+    resetTrial()
+  })
+}
+on('#show-plan', openPlan)
+on('#signal-plan', openPlan)
 on('#zoom-in', () => view.zoom(1.3))
 on('#zoom-out', () => view.zoom(1 / 1.3))
 on('#center', () => view.home())
@@ -299,7 +318,7 @@ function setPhase(next: Phase) {
   get('#stop').hidden = get('#lock-note').hidden = !inTrial
   get('#progress').hidden = !inTrial || manual
   document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
-    '.experiment input, .experiment button, #settings input, #scenario, #reset, #restart'
+    '.experiment input, .experiment button:not(#signal-plan), #settings input, #scenario, #reset, #restart'
   ).forEach(control => control.disabled = inTrial)
   duration.disabled = manual || inTrial
   get<HTMLButtonElement>('#compare').disabled = inTrial || (manual && phase !== 'finished')
@@ -505,7 +524,7 @@ document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return
   const key = event.key.toLowerCase()
   if (key === 'escape') {
-    if (document.querySelector('[aria-expanded=true]')) closeMenus()
+    if (document.querySelector('[data-menu][aria-expanded=true]')) closeMenus()
     else if (document.body.classList.contains('show-panel')) togglePanel()
     else if (view.selected >= 0) view.select(-1)
     else if (document.body.classList.contains('expanded')) expand()
@@ -524,9 +543,11 @@ function readout() {
   get('#active').textContent = String(m.active)
   get('#speed').textContent = m.meanSpeed.toFixed(1)
   get('#wait').textContent = m.meanWait.toFixed(1)
-  if (view.selected >= 0) {
+  if (sim.network.scenario.site) {
+    updateSitePanel(sim, view.selected >= 0)
+  } else if (view.selected >= 0) {
     const j = sim.observe()[view.selected], signal = sim.signals[j.id]
-    const street = (axis: 'avenue' | 'cross') => sim.network.scenario.site?.[axis].name ?? t(axis === 'avenue' ? 'Avenue' : 'Cross street')
+    const street = (axis: 'avenue' | 'cross') => t(axis === 'avenue' ? 'Avenue' : 'Cross street')
     for (const axis of ['avenue', 'cross'] as const) {
       const lamp = light(signal, axis)
       const color = { green: '#5aeaac', yellow: '#ffc34e', red: '#ff5a55' }[lamp]

@@ -463,3 +463,64 @@ body:not(.in-trial) #run { width: auto; padding: 0 19px; gap: 7px; border-radius
 }
 #replay { font-size: 12px; gap: 5px }
 #replay svg { width: 15px; height: 15px }
+
+/* North-up junctions have one row per incoming direction. */
+#signal-plan, #inspect #show-plan {
+  color: var(--accent); opacity: 1; font-size: 12px; font-weight: 580; gap: 3px;
+  margin: 0 0 0 auto; width: auto; height: 26px;
+}
+#signal-plan:hover, #inspect #show-plan:hover { color: #9bffdc }
+#signal-plan svg, #show-plan svg, #phase-status svg { width: 15px; height: 15px }
+#phase-status {
+  position: absolute; z-index: 1; top: calc(var(--inset) + 132px); left: var(--inset);
+  max-width: calc(100% - 2 * var(--inset)); padding: 11px 13px;
+  border-radius: 10px; font-size: 12px; color: #e3e6ea; gap: 9px;
+}
+#phase-status:hover { border-color: #ffffff50 }
+#phase-status b { white-space: nowrap; font-weight: 620; color: var(--lamp); font-variant-numeric: tabular-nums }
+#phase-status span { padding-left: 9px; border-left: 1px solid #ffffff35; text-align: left }
+#phase-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 9px var(--lamp); flex-shrink: 0 }
+#phase-status svg { color: var(--muted) }
+.city #inspect { width: min(341px, calc(100% - 2 * var(--inset))); padding-bottom: 10px }
+#inspect #approach-list { display: grid; gap: 5px; margin: 9px 0; line-height: 1.4 }
+#approach-list > div { display: flex; align-items: center; gap: 8px; min-height: 25px; font-size: 12px }
+#approach-list span { display: flex; width: 49px; flex-shrink: 0; justify-content: center }
+#approach-list b { white-space: nowrap; color: #d3d8df; font-variant-numeric: tabular-nums }
+#inspect #show-plan { display: flex; margin: 7px 0 0 }
+#plan-dialog { width: min(456px, 94vw) }
+#plan-dialog h3 { font-size: 14px; margin-bottom: 5px }
+#plan-dialog p { font-size: 12.5px; margin-bottom: 12px }
+#plan-dialog a svg { width: 16px; height: 16px }
+#phase-list { list-style: none; margin: 14px 0; padding: 0; border-radius: 11px; background: #13161a; overflow: hidden }
+#phase-list li { display: flex; gap: 12px; padding: 12px; align-items: center; font-size: 13px }
+#phase-list li + li { border-top: 1px solid var(--edge) }
+#phase-list .current { background: #ffffff0a; box-shadow: inset 3px 0 var(--lamp) }
+#phase-list b { display: grid; place-items: center; background: #ffffff12; width: 23px; height: 23px; border-radius: 7px; flex-shrink: 0; font-size: 12px }
+#phase-list small { display: block; color: #b8bfc8; margin-top: 4px; font-size: 11px }
+#phase-list span + span { margin-left: auto; display: flex; width: 51px; justify-content: center }
+#phase-list svg, #approach-list svg { width: 16px; height: 16px; stroke-width: 2.5 }
+#phase-list strong { font-weight: 550; min-width: 37px; font-size: 12px; text-align: right }
+#phase-list .current b { background: var(--lamp); color: #0d1218 }
+#phase-list .current span + span { color: var(--lamp) }
+@media (max-width: 640px), (max-height: 510px) {
+  #phase-status { top: 116px; max-width: calc(100% - 75px); gap: 6px; padding: 10px; font-size: 11px }
+  #phase-status span { padding-left: 6px }
+  .city #inspect { z-index: 2; padding-inline: 12px }
+  #approach-list > div { font-size: 11.5px }
+  #phase-list li { padding: 10px; gap: 7px; font-size: 12px }
+}
+@media (max-height: 510px) {
+  .city #inspect { top: 10px; max-height: calc(100% - 20px); overflow-y: auto }
+}
+#phase-list.editing li { gap: 6px; font-size: 12px; padding: 10px }
+#phase-list.editing strong, #phase-list.editing span + span { display: none }
+#phase-list input { width: 56px; padding: 7px 4px; background: #090b0e; border: 1px solid #444b52; border-radius: 6px; margin-left: auto; color: var(--accent); text-align: center }
+#phase-list button { width: 29px; height: 31px; background: #292d32; color: #e5e9ef; flex-shrink: 0 }
+#phase-list button:disabled { opacity: .25 }
+#plan-actions { flex-wrap: wrap; margin-top: 16px }
+@media (max-width: 460px) {
+  #phase-list.editing li { padding: 9px 6px; gap: 4px }
+  #phase-list input { width: 47px; font-size: 16px; appearance: textfield }
+  #phase-list input::-webkit-inner-spin-button { appearance: none }
+  #plan-actions button { font-size: 12px; padding: 0 8px }
+}

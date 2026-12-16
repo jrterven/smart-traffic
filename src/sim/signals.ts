@@ -1,4 +1,6 @@
-import type { Axis } from './network.ts'
+import type { Approach, Axis, Direction } from './network.ts'
+import { paired, serves } from './phases.ts'
+import type { GreenPhase, Plan } from './phases.ts'
 
 export const HZ = 20
 export const DT = 1 / HZ
@@ -8,10 +10,13 @@ export const ALL_RED = 1
 export interface Timings {
   avenueGreen: number
   crossGreen: number
+  turnGreen: number
   yellow: number
 }
 export interface Signal {
   axis: Axis
+  plan?: Plan
+  index?: number
   stage: 'green' | 'yellow' | 'clearance'
   ticks: number
 }
@@ -29,39 +34,60 @@ export interface JunctionState {
   elapsed: number
   avenue: Detector
   cross: Detector
+  phaseIndex: number
+  phases: Plan
+  approaches: (Approach & Detector & { lamp: Lamp, leftLamp?: Lamp })[]
+  served: Detector
+  waiting: Detector
   occupied: boolean
   timing: Timings
   speedLimit: number
 }
 
-export type Controller = (state: JunctionState) => Axis
+export type Action = Axis | 'next'
+export type Controller = (state: JunctionState) => Action
+export type Lamp = 'green' | 'yellow' | 'red'
 
 export function opposite(axis: Axis) {
   return axis === 'avenue' ? 'cross' : 'avenue'
 }
 
-export function light(signal: Signal, axis: Axis) {
-  return signal.axis === axis && signal.stage !== 'clearance' ? signal.stage : 'red'
+export function phaseIndex(signal: Signal) {
+  return signal.index ?? (signal.axis === 'avenue' ? 0 : 1)
+}
+
+export function currentPhase(signal: Signal) {
+  return (signal.plan ?? paired)[phaseIndex(signal)]
+}
+
+export function light(signal: Signal, axis: Axis, dir?: Direction, left = false): Lamp {
+  if (signal.stage === 'clearance' || signal.axis !== axis) return 'red'
+  if (dir && !serves(currentPhase(signal), axis, dir, left)) return 'red'
+  return signal.stage
+}
+
+export function greenTime(phase: GreenPhase, timing: Timings) {
+  if (phase.seconds !== undefined) return phase.seconds
+  if (phase.extension) return timing.turnGreen
+  return phase.axis === 'avenue' ? timing.avenueGreen : timing.crossGreen
 }
 
 export const fixed: Controller = s => {
-  const duration = s.axis === 'avenue' ? s.timing.avenueGreen : s.timing.crossGreen
-  return s.elapsed + DT >= duration ? opposite(s.axis) : s.axis
+  const duration = greenTime(s.phases[s.phaseIndex], s.timing)
+  return s.elapsed + DT >= duration ? 'next' : s.axis
 }
 
 export const actuated: Controller = s => {
-  const other = opposite(s.axis)
-  const maxGreen = s.axis === 'avenue' ? s.timing.avenueGreen : s.timing.crossGreen
-  if (!s[other].approaching) return s.axis
-  if (s.elapsed + DT >= maxGreen || !s[s.axis].approaching) return other
+  const maxGreen = greenTime(s.phases[s.phaseIndex], s.timing)
+  if (!s.waiting.approaching) return s.axis
+  if (s.elapsed + DT >= maxGreen || !s.served.approaching) return 'next'
   return s.axis
 }
 
 // Favor the larger accumulated detector wait, with hysteresis and a service cap.
 export const waitPriority: Controller = s => {
-  const other = opposite(s.axis)
-  if (!s[other].approaching) return s.axis
-  if (s.elapsed >= 35 || s[other].wait > s[s.axis].wait + 10) return other
+  if (!s.waiting.approaching) return s.axis
+  if (s.elapsed >= 35 || s.waiting.wait > s.served.wait + 10) return 'next'
   return s.axis
 }
 
@@ -73,12 +99,12 @@ export const wave: Controller = s => {
   return clock < avenueGreen || clock >= cycle - yellow - ALL_RED ? 'avenue' : 'cross'
 }
 
-// A controller can request an approach. Only the simulator changes lamp colors.
-export function advance(signal: Signal, request: Axis, timing: Timings, occupied: boolean) {
+// A change request always advances through the site's ordered movement groups.
+export function advance(signal: Signal, request: Action, timing: Timings, occupied: boolean) {
   signal.ticks++
   switch (signal.stage) {
     case 'green':
-      if (request === opposite(signal.axis) && signal.ticks >= MIN_GREEN * HZ) {
+      if (request !== signal.axis && signal.ticks >= MIN_GREEN * HZ) {
         signal.stage = 'yellow'
         signal.ticks = 0
       }
@@ -91,7 +117,9 @@ export function advance(signal: Signal, request: Axis, timing: Timings, occupied
       break
     case 'clearance':
       if (!occupied && signal.ticks >= ALL_RED * HZ) {
-        signal.axis = opposite(signal.axis)
+        const plan = signal.plan ?? paired
+        signal.index = (phaseIndex(signal) + 1) % plan.length
+        signal.axis = plan[signal.index].axis
         signal.stage = 'green'
         signal.ticks = 0
       }

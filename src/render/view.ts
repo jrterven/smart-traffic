@@ -1,7 +1,9 @@
-import { AVENUE_END, CROSS_END, coordinates } from '../sim/network.ts'
+import { AVENUE_END, CROSS_END } from '../sim/network.ts'
+import { vehiclePose } from '../sim/simulation.ts'
 import type { Axis, Junction } from '../sim/network.ts'
 import type { TrafficSimulation } from '../sim/simulation.ts'
 import { light } from '../sim/signals.ts'
+import type { Lamp } from '../sim/signals.ts'
 import { drawHeadlights, drawVehicle } from './vehicles.ts'
 import { box, glow, terrain } from './terrain.ts'
 import type { Lighting, Context, Images } from './terrain.ts'
@@ -21,6 +23,34 @@ export async function loadImages(): Promise<Images> {
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
 const colors = { green: '#10ff91', yellow: '#ffbf13', red: '#ff3029' }
 const lenses = ['red', 'yellow', 'green'] as const
+
+// Draw in the driver's frame (+x is forward). The arrow points toward
+// the receiving side of the junction even when the approach is diagonal.
+function turnHead(c: Context, x: number, state: Lamp, size: number, side: 'left' | 'right') {
+  c.save()
+  c.scale(size, size)
+  c.translate(x, 0)
+  const color = colors[state]
+  glow(c, 0, 0, 18, color, 0.35)
+  box(c, -10.5, -10, 21, 21.5, 5.8, '#060609bf')
+  box(c, -10, -10, 20, 20, 5.5, '#747d84')
+  box(c, -9.25, -9.25, 18.5, 18.5, 5, '#080c10')
+  glow(c, 0, 0, 10, color, 0.28)
+  if (side === 'right') c.scale(1, -1)
+  c.beginPath()
+  c.moveTo(-5.8, 4.5)
+  c.lineTo(-1, 4.5)
+  c.quadraticCurveTo(2, 4.5, 2, 1.5)
+  c.lineTo(2, -5.6)
+  c.moveTo(-2.1, -1.5)
+  c.lineTo(2, -5.6)
+  c.lineTo(6.1, -1.5)
+  c.strokeStyle = color
+  c.lineWidth = 2.7
+  c.lineCap = c.lineJoin = 'round'
+  c.stroke()
+  c.restore()
+}
 
 function signalHead(c: Context, x: number, y: number, state: keyof typeof colors,
   size: number, vertical: boolean) {
@@ -231,18 +261,18 @@ export class View {
         size, (axis === 'cross') !== this.rotation)
     }
     if (paths && this.layers.signals) {
-      for (const axis of ['avenue', 'cross'] as const) {
+      for (const {axis, dir, left, right, through} of this.sim.network.approaches) {
         const side = axis === 'avenue' ? m : r
         const stop = this.sim.network.setbacks[axis]
-        for (const dir of [-1,1]) {
-          if (axis === 'cross' && (!(dir > 0 ? j.north : j.south) || (j.oneWay && j.oneWay !== dir))) continue
-          const p = paths[axis](-dir * (stop + 1.5), dir * (side + 1.4))
-          c.save()
-          c.translate(u + p.x*s, v + p.y*s)
-          c.rotate(p.angle)
-          signalHead(c, 0, 0, light(signal, axis), size, false)
-          c.restore()
-        }
+        const p = paths[axis](-dir * (stop + 1.5), dir * (side + Math.max(1.5, 9 * size / s)))
+        const lamp = light(signal, axis, dir)
+        c.save()
+        c.translate(u + p.x*s, v + p.y*s)
+        c.rotate(p.angle + (dir === -1 ? Math.PI : 0))
+        if (through) signalHead(c, 0, 0, lamp, size, false)
+        else if (right) turnHead(c, left ? 11 : 0, lamp, size, 'right')
+        if (left) turnHead(c, through ? -31 : -11, light(signal, axis, dir, true), size, 'left')
+        c.restore()
       }
     } else if (this.layers.signals) {
       for (const dir of [-1, 1]) {
@@ -283,7 +313,7 @@ export class View {
     for (const v of this.sim.vehicles) {
       if (this.layers.queues && v.speed < 0.5) {
         const w = v.length + 0.9
-        const { x, y, angle } = coordinates(v.lane, v.position, v.turn)
+        const { x, y, angle } = vehiclePose(v, fraction)
         c.save()
         c.translate(x, y)
         c.rotate(angle)

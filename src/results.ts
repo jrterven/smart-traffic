@@ -2,7 +2,9 @@ import { comparableRuns, compare, planKey, sameDemand } from './sim/backtest.ts'
 import type { CustomPolicy, Result } from './sim/backtest.ts'
 import { scenarios } from './sim/network.ts'
 import { comparisonCSV } from './sim/export.ts'
-import { clock, policyLabel, profiles, roadLabel } from './labels.ts'
+import { approachLabel, clock, policyLabel, profiles, roadLabel } from './labels.ts'
+import { scheduledPhases, sitePlans } from './sim/phases.ts'
+import type { SiteId } from './sim/queretaro.ts'
 import { t, spanish } from './locale.ts'
 import { presetURL } from './preset.ts'
 
@@ -77,12 +79,27 @@ function table(id: string, headers: string[], rows: (string | number | HTMLEleme
 
 function render(run: Result) {
   const {settings: s, metrics: m} = run
+  const site = scenarios[run.scenario].site
+  const legacy = !m.byApproach
+  const plan = site ? sitePlans[run.scenario as SiteId] : []
+  const extraGreen = !legacy && plan.some(p => p.extension)
+  const times = (entry: Result) => {
+    const {schedule, avenueGreen, crossGreen, turnGreen, yellow} = entry.settings
+    const timed = entry.policy === 'fixed' || entry.policy === 'actuated' || entry.policy === 'wave'
+    const custom = schedule && scheduledPhases(schedule, plan)
+    if (custom) {
+      const groups = custom.order.map((id, i) => 'P' + id + (timed ? ' ' + custom.phases[i].seconds + 's' : ''))
+      return groups.join(' → ') + ' · ' + t('Yellow light') + ' ' + yellow + ' s'
+    }
+    if (!timed) return t('Yellow light') + ' ' + yellow + ' s'
+    return [avenueGreen, crossGreen, ...(extraGreen ? [turnGreen] : []), yellow].join(' / ') + ' s'
+  }
   const replay = get<HTMLAnchorElement>('replay')
-  replay.hidden = !!run.customName || !shown || m.time > 86400
+  replay.hidden = legacy || !!run.customName || !shown || m.time > 86400
   if (!replay.hidden) replay.href = presetURL(new URL(location.href), run.scenario, s, run.policy, m.time).href
   get('summary').textContent = [t(profiles[s.model][0]), t('Seed') + ' ' + s.seed,
     t('Density') + ' ' + s.density + '%', clock(m.time, true), policyLabel(run),
-    run.stopped ? t('Stopped manually') : ''].filter(Boolean).join(' · ')
+    run.stopped ? t('Stopped manually') : '', legacy ? t('Previous simulation version') : ''].filter(Boolean).join(' · ')
   get('headline').replaceChildren(...[
     [t('Vehicles passed'), m.passed], m.byRoad.length > 2 ? [t('Crossings'), m.crossings] : [t('Completed trips'), m.completed],
     [t('Offered arrivals'), m.offered], [t('Blocked arrivals'), m.blocked],
@@ -102,10 +119,7 @@ function render(run: Result) {
       rows.map(entry => {
         const delta = entry.metrics.passed - baseline.metrics.passed
         const button = element('button', policyLabel(entry))
-        const plan = entry.settings
-        const timing = entry.policy === 'fixed' || entry.policy === 'actuated' || entry.policy === 'wave'
-          ? [plan.avenueGreen, plan.crossGreen, plan.yellow].join(' / ') + ' s' : t('Yellow light') + ' ' + plan.yellow + ' s'
-        button.append(element('small', timing))
+        button.append(element('small', times(entry)))
         button.onclick = () => select(entry)
         const change = element('b', entry === baseline ? '—' : (delta > 0 ? '+' : '') + delta)
         change.className = delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''
@@ -130,6 +144,12 @@ function render(run: Result) {
     table('junction-report', [t('Junction'), m.byRoad[0].name, t('Cross street'), t('Crossings')],
       m.byJunction.map(j => ['J' + (j.id + 1), j.avenue, j.cross, j.avenue + j.cross]))
   }
+  get('movements').hidden = !m.byApproach?.length
+  if (site && m.byApproach?.length) {
+    table('movement-report', [t('From'), t('Left'), t('Through'), t('Right'), 'Total'],
+      m.byApproach.map(a => [approachLabel(site[a.axis].name, a.from), a.left, a.through, a.right,
+        a.left + a.through + a.right]))
+  }
 
   const details = {
     'Active vehicles': m.active, 'Stopped vehicles': m.stopped, 'Completed trips': m.completed,
@@ -137,7 +157,9 @@ function render(run: Result) {
     'Average speed': m.meanSpeed.toFixed(2) + ' km/h', 'Average wait': m.meanWait.toFixed(2) + ' s',
     'Speed limit': s.speedLimit + ' km/h', 'Buses and trucks': s.heavy + '%', 'Side street demand': s.sideDemand + '%',
     'Right turns from curb lane': s.turns + '%', 'Speed variation': s.variation + '%', 'Following time': s.headway + ' s',
-    'Green times / yellow': [s.avenueGreen, s.crossGreen, s.yellow].join(' / ') + ' s',
+    ...(!legacy && plan.some(p => p.left) ? {[site?.northEntryOnly ? 'Left turns from south Pasteur' : 'Left turns from inner lane']: s.leftTurns + '%'} : {}),
+    ...(extraGreen && !s.schedule ? {'Green with turn arrow': s.turnGreen + ' s'} : {}),
+    [s.schedule ? 'Custom plan' : 'Green times / yellow']: times(run),
     'Demand checksum': m.demandId,
   }
   get('report').replaceChildren(...Object.entries(details).map(([name, value]) => {

@@ -1,5 +1,7 @@
 import { siteIds, sites, streetPath } from './queretaro.ts'
 import type { Path, Pose, Site, SiteId, Street } from './queretaro.ts'
+import { paired, serves, sitePlans } from './phases.ts'
+import type { Plan } from './phases.ts'
 
 // Distances are metres. Positive x points right, positive y points down.
 // Lane coordinates always increase in the direction of travel.
@@ -73,6 +75,7 @@ export interface Junction {
 }
 
 export interface Turn {
+  side: 'left' | 'right'
   lane: Lane
   start: number
   radius: number
@@ -84,6 +87,7 @@ export interface Stop {
   exit: number
   mustTurn: boolean
   turn?: Turn
+  left?: Turn
 }
 export interface Lane {
   id: number
@@ -99,6 +103,8 @@ export interface Lane {
 }
 export interface Network {
   scenario: Scenario
+  plan: Plan
+  approaches: Approach[]
   junctions: Junction[]
   lanes: Lane[]
   halfMain: number
@@ -107,11 +113,28 @@ export interface Network {
   paths?: Record<Axis, Path>
 }
 
+export interface Approach {
+  axis: Axis
+  dir: Direction
+  from: string
+  through: boolean
+  left: boolean
+  right: boolean
+}
+
+// Bearings describe where vehicles come from, in the north-up map.
+function origin(path: Path, dir: Direction) {
+  const { x, y } = path(-dir * 40, 0)
+  const octant = Math.round(Math.atan2(y, x) * 4 / Math.PI)
+  return ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][(octant + 8) % 8]
+}
+
 const directions = [1, -1] as const
 
 export function network(id: ScenarioId): Network {
   const scenario: Scenario = scenarios[id]
   const { lanes: count, crossLanes, median, spacing, sides, site } = scenario
+  const plan = site ? sitePlans[id as SiteId] : paired
   const paths = site ? { avenue: streetPath(site.avenue.line), cross: streetPath(site.cross.line) } : undefined
   const crossMedian = site?.cross.median ?? 0
   const singleDirection = site && (site.layout === 'northbound' || site.layout === 'southbound')
@@ -165,7 +188,8 @@ export function network(id: ScenarioId): Network {
           lateral: j.x - dir * offset, end: CROSS_END })
         if (source) {
           const stop: Stop = { id: j.id, at: -setbacks.cross, exit: setbacks.cross, mustTurn: !destination }
-          if (index === size - 1) stop.turn = connect(cross, main.get(-dir)!, setbacks)
+          const straightOnly = site?.northEntryOnly && dir === 1
+          if (index === size - 1 && !straightOnly) stop.turn = connect(cross, main.get(-dir)!, setbacks)
           cross.stops.push(stop)
         }
         if (destination && index === size - 1) {
@@ -175,19 +199,36 @@ export function network(id: ScenarioId): Network {
       }
     }
   }
-  return { scenario, junctions, lanes, halfMain, halfCross, paths, setbacks }
+  const approaches: Approach[] = []
+  if (paths) {
+    for (const axis of ['avenue','cross'] as const) for (const dir of directions) {
+      const incoming = lanes.filter(l => l.source && l.axis === axis && l.dir === dir)
+      if (!incoming.length) continue
+      const left = plan.some(p => serves(p, axis, dir, true))
+      const inner = incoming[0]
+      if (left) {
+        // Left turns connect the two inner lanes. For example, east to north.
+        const outDir = axis === 'avenue' ? -dir : dir
+        const out = lanes.find(l => l.axis !== axis && l.dir === outDir && l.index === 0)!
+        inner.stops[0].left = connect(inner, out, setbacks, 'left')
+      }
+      approaches.push({axis, dir, from: origin(paths[axis], dir), left,
+        through: !inner.stops[0].mustTurn, right: incoming.some(l => !!l.stops[0].turn)})
+    }
+  }
+  return { scenario, plan, approaches, junctions, lanes, halfMain, halfCross, paths, setbacks }
 }
 
-function connect(from: Lane, to: Lane, setbacks: Network['setbacks']): Turn {
+function connect(from: Lane, to: Lane, setbacks: Network['setbacks'], side: Turn['side'] = 'right'): Turn {
   const radius = 5.3
   if (from.path) {
     const start = -setbacks[from.axis] + 0.85
     const end = setbacks[to.axis] - 0.85
     // Use the chord to estimate an equivalent quarter-circle travel distance.
     const a = mapped(from, start), b = mapped(to, end)
-    return { lane: to, start, end, radius: Math.hypot(b.x - a.x, b.y - a.y) / Math.SQRT2 }
+    return { side, lane: to, start, end, radius: Math.hypot(b.x - a.x, b.y - a.y) / Math.SQRT2 }
   }
-  return { lane: to, start: to.lateral * from.dir - radius, radius,
+  return { side, lane: to, start: to.lateral * from.dir - radius, radius,
     end: from.lateral * to.dir + radius }
 }
 

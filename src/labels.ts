@@ -23,6 +23,10 @@ export function roadLabel(name: string) {
   return name.replace(/^Cross street J/, t('Cross street') + ' J')
 }
 
+export function approachLabel(name: string, from: string) {
+  return name + ' · ' + t('From').toLowerCase() + ' ' + t(from)
+}
+
 export function policyLabel(run: Result) {
   return run.policy === 'custom' ? run.customName || t('Queue example') : t(policies[run.policy][0])
 }
