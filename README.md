@@ -16,6 +16,18 @@ Try [Cerro Blanco × Fray Luis de León](https://jrterven.github.io/smart-traffi
 
 Each crossing runs independently. Compare **Fixed time**, **Vehicle actuated**, **Wait priority** and a **Custom controller**. The [site catalog and signal plans](docs/queretaro.md#signal-plans) separate local observations, historical references and estimates. All timings and traffic are experimental. The current municipal programs still need verification.
 
+## Signal cameras
+
+Open the [four cameras at Cerro Blanco × Fray Luis de León](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=grid) and press **Start**. Click a tile or a signal on the map to focus on an approach. The green outline marks the selected signal and the shaded area shows where its camera looks. Use the grid button to return to all approaches or expand the panel for a larger view. On a test corridor, choose the junction in the camera header.
+
+[![Overhead traffic at Cerro Blanco and four synchronized simulated cameras](docs/cameras.webp)](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=grid)
+
+Map photo © geografia_en_viz via [OpenAerialMap](https://api.openaerialmap.org/meta/6ae3cd364a6a202508c0fd6a), July 30, 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped with simulation overlays. Street references © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+Each incoming direction has one virtual camera looking back along the lanes. Turn arrows share the camera for that direction. The map and feeds use the same vehicle positions, signal phases, lighting and simulation clock. Pause or step one second to compare views. Switching cameras leaves the run and its results intact. The URL remembers the camera or grid and the junction, and reopens the scenario at time zero.
+
+Camera placement, vehicles and streetscape are synthetic. The renderer projects the simulated road geometry and draws vehicles in depth order. The clock, signal indicators and street names sit outside the image canvas. This release supports viewing only. There is no image recognition or camera input to controllers.
+
 ## Backtest a controller
 
 1. Open the [five-minute test at Constituyentes and Luis Pasteur](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35). It uses Poisson arrivals, seed 42 and 35% demand.
@@ -59,6 +71,8 @@ Every test corridor has four independently controlled junctions. Traffic keeps r
 | Step one simulated second and pause | Period |
 | Prepare the same configuration after a run | R |
 | Inspect a junction | Click on the intersection or use 1–4 |
+| Open or close signal cameras | V |
+| Focus a camera | Click a signal, grid tile or approach |
 | Pan and zoom | Drag, scroll, pinch or use + and − |
 | Recenter | 0 |
 | Expand the map | F |
@@ -101,7 +115,7 @@ The [controller API](docs/controllers.md) exposes reset, observations, action re
 ## Project structure
 
 - [src/sim](src/sim) contains the network, seeded demand, motion model, signal state machine and controllers.
-- [src/render](src/render) draws the overhead scene, vehicles, lights and camera.
+- [src/render](src/render) draws the overhead scene and the perspective feeds. [src/cameraPanel.ts](src/cameraPanel.ts) manages the camera selector and grid.
 - [src/main.ts](src/main.ts) connects controls, playback, metrics, export and the browser API.
 - [Aerial image credits](docs/queretaro.md#aerial-image-credits) document the four flights and map sources. [Scenery notes](docs/scenery.md) describe the test corridor texture atlases. Third-party notices for Lucide, Inter and JetBrains Mono are in [public/notices](public/notices).
 

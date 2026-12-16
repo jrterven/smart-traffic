@@ -30,15 +30,21 @@ function ribbon(c: Context, path: Path, start: number, end: number, lateral: num
 
 // Paint only the modeled approaches over the georeferenced orthophoto.
 // The same offsets and centerlines position vehicles, lane markings and lamps.
-export function siteTerrain(net: Network, photo: HTMLImageElement, images: Images,
+export function siteTerrain(net: Network, photo: HTMLImageElement | undefined, images: Images,
     mode: Lighting, density: number) {
   const site = net.scenario.site!
-  const [west, east, north, south] = site.bounds
+  // Camera backgrounds cover the full approach and omit photography (parked
+  // cars, roofs and other objects baked into the orthophoto).
+  const [west, east, north, south] = photo ? site.bounds : [126,126,126,126]
   const w = west + east, h = north + south
   const c = surface(w * density, h * density)
   c.scale(density, density)
   c.translate(west, north)
-  c.drawImage(photo, -west, -north, w, h)
+  if (photo) c.drawImage(photo, -west, -north, w, h)
+  else {
+    c.fillStyle = '#b4ae9e'
+    c.fillRect(-west, -north, w, h)
+  }
   const lampPositions = []
   const rand = randomStream(840)
   const axes: Axis[] = ['avenue', 'cross']
@@ -87,7 +93,7 @@ export function siteTerrain(net: Network, photo: HTMLImageElement, images: Image
         island(median, '#d2c5aa')
         if (median > 1) island(median - 0.5, median > 3 ? '#7b7550' : '#a49d8a')
         c.lineCap = 'butt'
-        if (median > 3) {
+        if (photo && median > 3) {
           for (let t = stop + 4; t < far; t += 4 + 3 * rand()) {
             const p = path(-dir * t, 0)
             tree(c, images, p.x, p.y, Math.min(5.5, median * (0.62 + rand() * 0.4)), Math.floor(rand() * 4))

@@ -2,6 +2,17 @@
 export const spanish = new URLSearchParams(location.search).get('lang') === 'es'
 const messages: Record<string, string> = {
   'Ready': 'Listo',
+  'Cameras': 'Cámaras',
+  'Signal cameras': 'Cámaras de semáforos',
+  'Signal cameras (V)': 'Cámaras de semáforos (V)',
+  'Select a signal': 'Elegir un semáforo',
+  'All cameras': 'Ver todas las cámaras',
+  'Single camera': 'Ver una cámara',
+  'Expand cameras': 'Ampliar cámaras',
+  'Show map and cameras': 'Ver mapa y cámaras',
+  'Close cameras': 'Cerrar cámaras',
+  'Click a signal or press V to see traffic from its camera. Use the grid to watch all approaches together. The map and cameras share the same simulation clock.':
+    'Toca un semáforo o presiona V para ver el tráfico desde su cámara. Usa el mosaico para ver todos los accesos a la vez. El mapa y las cámaras comparten el reloj de la simulación.',
   'Finished': 'Finalizado',
   'Start': 'Inicio',
   'Stop': 'Detener',

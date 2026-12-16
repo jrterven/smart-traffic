@@ -1,5 +1,5 @@
 import { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
-  Dices, Infinity as InfinityIcon, Link2, Route, Square,
+  Cctv, Dices, Infinity as InfinityIcon, LayoutGrid, Link2, Route, Square,
   createElement, Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, ScanEye,
   Pause, Play, Plus, RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X } from 'lucide'
 import { TrafficSimulation } from './sim/simulation.ts'
@@ -22,9 +22,10 @@ import { loadImages, View } from './render/view.ts'
 import type { Lighting } from './render/terrain.ts'
 import { localizePage, spanish, t } from './locale.ts'
 import { setSitePanel, showPlan, updateSitePanel } from './phasePanel.ts'
+import { CameraPanel } from './cameraPanel.ts'
 
 const icons = { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
-  Dices, Infinity: InfinityIcon, Link2, Route, Square,
+  Cctv, Dices, Infinity: InfinityIcon, LayoutGrid, Link2, Route, Square,
   Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus, ScanEye,
   RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X }
 function icon(name: keyof typeof icons) {
@@ -57,11 +58,13 @@ let lastReadout = 0
 let toastTimer = 0
 const seed = get<HTMLInputElement>('#seed')
 const duration = get<HTMLInputElement>('#duration')
+const time = get('time')
 const [images, photo] = await Promise.all([loadImages(), sim.network.scenario.site ? loadPhoto(road) : undefined]).catch(error => {
   get('#loading').textContent = t('Unable to load the scenery. Check your connection and reload.')
   throw error
 })
-const view = new View(get('canvas'), sim, images, photo)
+const view = new View(get('#map'), sim, images, photo)
+const cameras = new CameraPanel(view, () => updateURL())
 get('#loading').remove()
 
 function toast(message: string) {
@@ -211,7 +214,7 @@ function locationInfo() {
   get('[data-option=wave]').hidden = !!site
   document.body.classList.toggle('city', !!site)
   document.title = name + ' — Smart Traffic'
-  get('canvas').setAttribute('aria-label', name + ' · ' + (site ? 'Querétaro' : t('Four signalized intersections')))
+  view.canvas.setAttribute('aria-label', name + ' · ' + (site ? 'Querétaro' : t('Four signalized intersections')))
   if (!site) return
   const source = flights[site.flight]
   get('#author').textContent = '© ' + source.credit + ' · OpenAerialMap'
@@ -252,6 +255,7 @@ view.changed = (scale, rotation) => {
 view.home()
 view.select = id => {
   view.selected = id
+  if (id >= 0) cameras.setJunction(id)
   get('#inspect').hidden = id < 0
   if (id >= 0) get('#junction').textContent = sim.network.scenario.site?.district ?? t('Junction') + ' ' + (id + 1)
   readout()
@@ -272,7 +276,7 @@ on('#zoom-in', () => view.zoom(1.3))
 on('#zoom-out', () => view.zoom(1 / 1.3))
 on('#center', () => view.home())
 function togglePanel() {
-  document.body.classList.toggle(matchMedia('(max-width: 970px)').matches ? 'show-panel' : 'hide-panel')
+  document.body.classList.toggle(cameras.open || matchMedia('(max-width: 970px)').matches ? 'show-panel' : 'hide-panel')
 }
 function expand() {
   const expanded = document.body.classList.toggle('expanded')
@@ -340,6 +344,7 @@ function configureDuration(seconds: number | null) {
 
 function updateURL(write = true) {
   const next = presetURL(url, road, sim.settings, policy, manual ? null : lastDuration)
+  cameras.writeURL(next.searchParams)
   if (policy === 'custom' && userPolicy) next.searchParams.delete('controller')
   if (write && url.href !== next.href) {
     url = next
@@ -354,6 +359,7 @@ function updateURL(write = true) {
 
 function resetTrial(resetEngine = true, writeURL = true) {
   if (resetEngine) sim.reset()
+  cameras.invalidate()
   panel.clear()
   records = []
   lastSample = -1
@@ -369,6 +375,7 @@ function fresh(config: Partial<Settings>, image?: HTMLImageElement) {
   if (policy === 'wave' && sim.network.scenario.site) policy = 'fixed'
   pickPolicy(policy)
   view.change(sim, image)
+  cameras.change()
   locationInfo()
   for (const key of Object.keys(sliders) as SliderKey[]) updateSlider(key)
   resetTrial(false)
@@ -397,7 +404,7 @@ async function reuse(run: Result) {
 function validInputs() {
   if (!seed.validity.valid || (!manual && !duration.validity.valid)) {
     document.body.classList.remove('expanded', 'hide-panel')
-    if (innerWidth <= 970) document.body.classList.add('show-panel')
+    if (innerWidth <= 970 || cameras.open) document.body.classList.add('show-panel')
     const bad = seed.validity.valid ? duration : seed
     bad.focus()
     bad.reportValidity()
@@ -519,7 +526,7 @@ on('#step', () => {
 const shortcuts: Record<string, () => void> = {
   ' ': toggleRun, r: () => get('#restart').click(), '.': () => get('#step').click(), f: expand,
   '+': () => view.zoom(1.3), '=': () => view.zoom(1.3), '-': () => view.zoom(1/1.3),
-  '0': () => view.home(), c: togglePanel, '?': () => get('#help').click(),
+  '0': () => view.home(), c: togglePanel, v: () => cameras.toggle(), '?': () => get('#help').click(),
 }
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return
@@ -528,6 +535,7 @@ document.addEventListener('keydown', event => {
     if (document.querySelector('[data-menu][aria-expanded=true]')) closeMenus()
     else if (document.body.classList.contains('show-panel')) togglePanel()
     else if (view.selected >= 0) view.select(-1)
+    else if (cameras.open) cameras.escape()
     else if (document.body.classList.contains('expanded')) expand()
     return
   }
@@ -540,7 +548,6 @@ document.addEventListener('keydown', event => {
 
 function readout() {
   const m = sim.metrics()
-  get('time').textContent = clock(m.time, phase === 'finished' || phase === 'paused')
   get('#active').textContent = String(m.active)
   get('#speed').textContent = m.meanSpeed.toFixed(1)
   get('#wait').textContent = m.meanWait.toFixed(1)
@@ -575,11 +582,15 @@ function frame(now: number) {
     }
   }
   last = now
+  const stamp = clock(sim.time, phase === 'finished' || phase === 'paused')
+  if (time.textContent !== stamp) time.textContent = stamp
   if (now - lastReadout > 150) {
     readout()
     lastReadout = now
   }
-  view.draw(phase === 'running' ? lag / DT : 1)
+  const fraction = phase === 'running' ? lag / DT : 1
+  view.draw(fraction)
+  if (cameras.open) cameras.draw(fraction, stamp)
   requestAnimationFrame(frame)
 }
 
@@ -603,5 +614,6 @@ const api = {
 }
 Object.assign(window, { smartTraffic: api })
 configureDuration(preset.seconds)
+cameras.restore(url.searchParams)
 resetTrial(false, false)
 requestAnimationFrame(frame)

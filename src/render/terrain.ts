@@ -234,7 +234,7 @@ export function illuminate(c: Context, lamps: Lamp[], mode: Lighting) {
   c.globalCompositeOperation = 'source-over'
 }
 
-export function terrain(net: Network, images: Images, mode: Lighting, density: number) {
+export function terrain(net: Network, images: Images, mode: Lighting, density: number, roadsOnly = false) {
   const c = surface(2 * X * density, 2 * Y * density)
   c.scale(density, density)
   c.translate(X, Y)
@@ -253,14 +253,17 @@ export function terrain(net: Network, images: Images, mode: Lighting, density: n
       const arm = side < 0 ? 'north' : 'south'
       const l = prev && !prev[arm] ? prev.x : left
       const h = next && !next[arm] ? next.x : right
-      parcel(c, images, s.tiles[i + (side > 0 ? 5 : 0)], l, h, m, side, lamps, rand)
+      if (roadsOnly) {
+        c.fillStyle = '#b4ae9e'
+        c.fillRect(l, side * m, h - l, side * (Y - m))
+      } else parcel(c, images, s.tiles[i + (side > 0 ? 5 : 0)], l, h, m, side, lamps, rand)
     }
     if (s.median) {
       const a = left + LINE + 0.4, len = right - a - LINE - 0.4
       const w = s.median
       box(c, a, -w / 2, len, w, w / 2, '#ded9c6')
       box(c, a + 0.26, -w / 2 + 0.25, len - 0.52, w - 0.5, w / 2, '#626b35')
-      for (let x = a + 2; x < a + len - 1.2; x += w * 0.7) {
+      for (let x = a + 2; !roadsOnly && x < a + len - 1.2; x += w * 0.7) {
         tree(c, images, x, 0, w * (0.66 + rand() * 0.37), Math.floor(rand() * 4))
       }
     }

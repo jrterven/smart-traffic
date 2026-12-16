@@ -19,10 +19,14 @@ function paintBody(c: Context, color: string, x: number, y: number, w: number, h
   c.fill()
 }
 
-function sprite(kind: Kind, paint: number) {
+export function paintColor(kind: Kind, paint: number) {
   const palette = kind === 'bus' ? ['#ffb022', '#e3e3de', '#74bece'] :
     kind === 'van' || kind === 'truck' ? ['#faf8ef', '#c7ccd0', '#faf9f7', '#b4b7ba'] : colors
-  const color = palette[Math.floor(paint * palette.length)]
+  return palette[Math.floor(paint * palette.length)]
+}
+
+function sprite(kind: Kind, paint: number) {
+  const color = paintColor(kind, paint)
   const key = kind + color
   if (sprites.has(key)) return sprites.get(key)!
   const { length: w, width: h } = models[kind]
@@ -114,6 +118,14 @@ export function drawHeadlights(c: Context, v: Vehicle, fraction: number) {
   c.restore()
 }
 
+export function turnIndicator(v: Vehicle, blink: boolean) {
+  const stop = v.lane.stops[v.next]
+  if (blink && (v.turn || v.clearing || (v.next === v.turnAt && stop && stop.at - v.position < 20))) {
+    return (v.intent ?? v.clearing?.turn)?.side === 'left' ? -1 : 1
+  }
+  return 0
+}
+
 export function drawVehicle(c: Context, v: Vehicle, fraction: number, dark: boolean, blink: boolean) {
   const { width: h, length: w } = models[v.kind]
   const {x, y, angle} = vehiclePose(v, fraction)
@@ -135,9 +147,8 @@ export function drawVehicle(c: Context, v: Vehicle, fraction: number, dark: bool
       if (dark) glow(c, w / 2, y, 0.71, '#fffee7', 1)
     }
   }
-  const approach = v.lane.stops[v.next]
-  if (blink && (v.turn || v.clearing || (v.next === v.turnAt && approach && approach.at - v.position < 20))) {
-    const side = (v.intent ?? v.clearing?.turn)?.side === 'left' ? -1 : 1
+  const side = turnIndicator(v, blink)
+  if (side) {
     for (const k of [-1, 1]) glow(c, k * (w / 2 - 0.15), side * (h / 2 - 0.15), 0.66, '#ffb60a', 1)
   }
   c.restore()

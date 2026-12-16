@@ -1,0 +1,174 @@
+/* Keep the map's overlays and pointer coordinates inside its own viewport. */
+#stage { display: flex }
+#map-space { flex: 1; min-width: 0; min-height: 0; position: relative; container: map / inline-size }
+.city .playback { bottom: max(24px, env(safe-area-inset-bottom)) }
+#cameras { height: 42px; padding: 0 14px; font-size: 12.5px; gap: 8px; border-radius: 11px }
+#cameras svg, .camera-open #toggle { color: var(--accent) }
+#cameras:hover { background: #1a1e23 }
+#cameras[aria-pressed=true] { background: #15362fee; border-color: var(--accent) }
+.camera-open aside {
+  display: none; position: fixed; top: var(--header); bottom: 0; right: 0; z-index: 4;
+  width: min(335px, 92vw); box-shadow: -6px 0 22px #0004;
+}
+.camera-open.show-panel:not(.expanded) aside, .camera-open #close-controls { display: flex }
+.camera-open.show-panel:not(.expanded) #scrim {
+  display: block; position: fixed; inset: var(--header) 0 0; background: #070a0e66; z-index: 3;
+}
+
+#camera-panel {
+  --gap: clamp(12px, 1.35vw, 26px);
+  display: flex; flex-direction: column; width: 49%; background: #101216;
+  border-left: 1px solid #34383e; min-height: 0; min-width: 0;
+}
+.camera-header {
+  display: flex; gap: 6px; align-items: center; padding: 12px var(--gap);
+  border-bottom: 1px solid var(--edge); background: var(--base);
+}
+.camera-header h3 { margin-right: auto }
+#camera-junction {
+  font: 550 13px 'Inter Variable', sans-serif; color: white; padding: 7px 8px;
+  background: #292d33; border: 1px solid #41454d; border-radius: 7px; cursor: pointer;
+}
+#camera-grid[aria-pressed=true] { color: var(--accent); background: #61e8b71c }
+#camera-feeds {
+  flex: 1; container-type: size; display: grid; align-content: center; justify-items: center;
+  margin: var(--gap); min-height: 0;
+}
+.grid #camera-feeds { grid-template-columns: 1fr 1fr; gap: 8px }
+.feed {
+  position: relative; overflow: hidden; aspect-ratio: 16/9; width: min(100%, 177.777cqh);
+  max-width: 100%; border-radius: 10px; cursor: zoom-in; container-type: inline-size;
+}
+.grid .feed { width: min(100%, calc(88.888cqh - 7.12px)); border-radius: 7px }
+.grid .feed:nth-child(odd) { justify-self: end }
+.grid .feed:nth-child(even) { justify-self: start }
+.grid .feed:last-child:nth-child(odd) { grid-column: span 2; justify-self: center; max-width: calc(50% - 4px) }
+.feed canvas { width: 100%; height: 100%; display: block }
+.feed::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #fff2; background: linear-gradient(0deg, #050a10b3, transparent 18%);
+}
+.feed:hover::after { box-shadow: inset 0 0 0 2px var(--accent) }
+.feed > span { position: absolute; z-index: 1; color: #fff; --p: clamp(6px, 2.2cqw, 18px) }
+.feed-id, .feed-clock {
+  top: var(--p); background: #0b1015d9; padding: 0 0.75em; border-radius: 5px;
+  font: 500 clamp(10px, 2.4cqw, 15px)/2.2 'JetBrains Mono', monospace;
+}
+.feed-id { left: var(--p); display: inline-flex; align-items: center; gap: 0.85em }
+.feed-clock { right: var(--p) }
+.feed-name {
+  left: var(--p); bottom: var(--p); font-size: clamp(11px, 2.85cqw, 18px);
+  font-weight: 580; text-shadow: 0 1px 4px #000; text-align: left;
+}
+.camera-lamps { display: inline-flex; gap: 6px; align-items: center; flex-shrink: 0 }
+.camera-lamps i { display: flex }
+.camera-lamps svg { width: 1.13em; height: 1.13em; stroke-width: 3.3; filter: drop-shadow(0 0 3px currentColor) }
+.camera-lamps i:empty { width: .68em; height: .68em; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor }
+.camera-lamps [data-color=green] { color: #55ffab }
+.camera-lamps [data-color=yellow] { color: #ffcb48 }
+.camera-lamps [data-color=red] { color: #ff625f }
+#camera-picker {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: var(--gap);
+  border-top: 1px solid var(--edge); background: var(--base);
+}
+#camera-picker button {
+  justify-content: flex-start; text-align: left; background: #22252b; border: 1px solid #363a40;
+  min-width: 0; padding: 13px; gap: 12px; border-radius: 10px;
+}
+#camera-picker button:hover { background: #2d3237 }
+#camera-picker button[aria-pressed=true] { border-color: var(--accent); background: #19322e }
+#camera-picker b { color: var(--muted); font: 500 13px 'JetBrains Mono', monospace }
+#camera-picker [aria-pressed=true] b { color: var(--accent) }
+#camera-picker span:not(.camera-lamps) { min-width: 0; flex: 1 }
+#camera-picker strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 590 }
+#camera-picker small { display: block; color: #bfc5cd; font-size: 12px; margin-top: 4px }
+
+.camera-large #camera-panel { position: absolute; inset: 0; z-index: 2; width: 100%; border: none; padding-bottom: 92px }
+.camera-large #map-space > :not(.playback) { visibility: hidden }
+.camera-large #stage #map-space .playback { z-index: 3; bottom: 14px }
+.camera-large #camera-picker { display: flex; justify-content: center; background: none; border: none; padding: 0 var(--gap) }
+.camera-large #camera-picker button { padding: 8px 16px }
+.camera-large #camera-picker small { display: none }
+.camera-large :not(.grid) > #camera-feeds .feed { cursor: zoom-out }
+.camera-open #inspect { max-height: calc(100% - 172px); overflow-y: auto; z-index: 2 }
+
+@container map (max-width: 800px) {
+  #aerial span { display: none }
+  #aerial { width: 42px; padding: 0 }
+}
+@container map (max-width: 695px) {
+  #cameras span { display: none }
+  #cameras { width: 42px; padding: 0 }
+  #stats { width: min(330px, calc(100% - 76px)) }
+  #stats > span:not(#counts) { padding: 0 10px; min-width: 0 }
+  #stats #counts { gap: 9px; padding-inline: 10px }
+  .compass, .city .compass, .zoom { bottom: 100px }
+}
+@container map (max-width: 584px) {
+  .map-tools { flex-direction: column; gap: 6px }
+  .map-tools .hud { height: 36px; width: 36px; padding: 0 }
+  #aerial, #cameras { width: 36px; height: 36px }
+  #phase-status { max-width: calc(100% - 76px) }
+  .playback { gap: 2px; padding: 7px }
+  .playback .bar { margin-inline: 2px }
+  .playback .rates button { min-width: 30px; padding: 0 5px; font-size: 12px }
+}
+@container map (max-width: 400px) {
+  #stage #credit { font-size: 8.5px; line-height: 10px; padding: 3px 6px }
+}
+@media (max-width: 1020px) {
+  #camera-panel { --gap: 11px }
+  #camera-picker button { gap: 7px; padding: 11px 9px }
+  .camera-header { gap: 3px; padding-block: 7px }
+}
+@media (max-width: 860px) and (min-height: 551px) {
+  .camera-open #stage { flex-direction: column }
+  #camera-panel { width: 100%; height: 46%; border: none; border-top: 1px solid #41464d }
+  .camera-large #camera-panel { height: 100% }
+}
+@media (max-width: 860px), (max-height: 755px) {
+  .camera-open #stats { padding-top: 0 }
+  .camera-open #stats > span:not(#counts) { display: none }
+  .camera-open #stats #counts { margin-top: 0; border-top: 0 }
+  .camera-open #phase-status, .camera-open #inspect { top: calc(var(--inset) + 50px) }
+  .camera-open #inspect { max-height: calc(100% - 80px) }
+}
+@media (max-width: 860px), (max-height: 670px) {
+  #camera-panel { --gap: 8px }
+  #camera-picker, .camera-large #camera-picker { display: flex; gap: 6px; padding: 0 10px 10px; background: none; border: none }
+  #camera-picker button, .camera-large #camera-picker button { justify-content: center; padding: 8px 2px; gap: 7px; flex: 1 }
+  #camera-picker span:not(.camera-lamps) { display: none }
+  .camera-header { padding: 4px 10px; gap: 2px }
+  .camera-header h3 { font-size: 13px; gap: 6px }
+  .camera-large #camera-panel { padding-bottom: 74px }
+  .camera-open .zoom, .camera-open .compass { display: none }
+}
+@media (max-width: 560px), (max-height: 550px) {
+  .camera-header:has(#camera-junction:not([hidden])) h3 span { display: none }
+  .grid #camera-feeds { gap: 4px }
+  .grid .feed { width: min(100%, calc(88.888cqh - 3.56px)) }
+  .camera-open #phase-status { display: none }
+  .camera-open #stats { max-width: calc(100% - 72px) }
+}
+@media (max-height: 550px) {
+  .camera-open #stats, .camera-open #camera-picker { display: none }
+  .camera-open #map-space .playback { transform: translateX(-50%) scale(.88) }
+  .map-tools { flex-direction: row }
+  .compass { display: none }
+  .zoom { bottom: 12px }
+  #stats { max-width: calc(100% - 190px) }
+  .camera-open #stop span, .camera-open .playback .bar { display: none }
+  .camera-header h3 span { display: none }
+}
+@media (max-width: 700px) and (max-height: 550px) {
+  .camera-open:not(.camera-large) .rates [data-rate="0.5"], .camera-open:not(.camera-large) .rates [data-rate="5"] { display: none }
+}
+@media (max-width: 370px) {
+  .camera-header h3 span { font-size: 12px }
+  .camera-header h3 svg { display: none }
+}
+@container (max-width: 246px) {
+  .feed .feed-clock { display: none }
+  .feed .feed-name { font-size: 10px }
+  .feed .feed-id { padding-inline: 6px; line-height: 1.85; gap: 6px }
+}

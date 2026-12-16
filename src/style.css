@@ -108,11 +108,11 @@ input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px #61e8b71a 
 #layers label { display: flex; justify-content: space-between; padding: 10px; gap: 14px; font-size: 13px; border-radius: 6px; cursor: pointer }
 #layers input { margin: 0; accent-color: var(--accent); width: 16px; height: 16px }
 #stage { flex: 1; min-width: 0; position: relative; isolation: isolate; overflow: hidden; --inset: 22px; user-select: none }
-canvas, #stage::after, #loading { position: absolute; inset: 0; width: 100%; height: 100% }
-canvas { touch-action: none; cursor: grab; background: #414449 }
-#stage::after { content: ''; z-index: 0; pointer-events: none; background: radial-gradient(ellipse farthest-side at center, transparent 57%, #0e141a18 100%), linear-gradient(#07080c30, transparent 21%, transparent 75%, #00000036) }
+#map, #map-space::after, #loading { position: absolute; inset: 0; width: 100%; height: 100% }
+#map { touch-action: none; cursor: grab; background: #414449 }
+#map-space::after { content: ''; z-index: 0; pointer-events: none; background: radial-gradient(ellipse farthest-side at center, transparent 57%, #0e141a18 100%), linear-gradient(#07080c30, transparent 21%, transparent 75%, #00000036) }
 #loading { z-index: 1; display: flex; align-items: center; justify-content: center; gap: 13px; background: #15181b; color: var(--muted) }
-#stage > div:not(#loading), .metrics { position: absolute; z-index: 1 }
+#map-space > div:not(#loading), .metrics { position: absolute; z-index: 1 }
 .metrics { top: var(--inset); left: var(--inset); text-align: left; gap: 0; padding: 15px 0 14px }
 .metrics:hover { background: #15191dfc; border-color: #ffffff45 }
 .metrics > span { padding: 0 20px; min-width: 110px; line-height: 1.05 }
