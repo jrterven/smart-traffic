@@ -23,6 +23,7 @@ import type { Lighting } from './render/terrain.ts'
 import { localizePage, spanish, t } from './locale.ts'
 import { setSitePanel, showPlan, updateSitePanel } from './phasePanel.ts'
 import { CameraPanel } from './cameraPanel.ts'
+import { fleetViewer } from './fleetViewer.ts'
 
 const icons = { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity: InfinityIcon, LayoutGrid, Link2, Route, Square,
@@ -65,6 +66,7 @@ const [images, photo] = await Promise.all([loadImages(), sim.network.scenario.si
 })
 const view = new View(get('#map'), sim, images, photo)
 const cameras = new CameraPanel(view, () => updateURL())
+view.openVehicle = fleetViewer()
 get('#loading').remove()
 
 function toast(message: string) {
@@ -327,7 +329,7 @@ function setPhase(next: Phase) {
   get('#stop').hidden = get('#lock-note').hidden = !inTrial
   get('#progress').hidden = !inTrial || manual
   document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
-    '.experiment input, .experiment button:not(#signal-plan), #settings input, #scenario, #reset, #restart'
+    '.experiment input, .experiment button:not(#signal-plan,.open-fleet), #settings input, #scenario, #reset, #restart'
   ).forEach(control => control.disabled = inTrial)
   duration.disabled = manual || inTrial
   get<HTMLButtonElement>('#compare').disabled = inTrial || (manual && phase !== 'finished')

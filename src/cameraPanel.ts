@@ -234,7 +234,7 @@ export class CameraPanel {
       feed.update(sim.signals[cam.junction], stamp)
       if (tile.hidden) continue
       feed.background ??= cameraScene(sim.network, cam, this.road, images, mode)
-      renderFeed(context, feed.background, cam, traffic, mode, sim.time % 0.8 < 0.4)
+      renderFeed(context, feed.background, cam, traffic, mode, sim.time % 0.8 < 0.4, fraction)
     }
   }
 }

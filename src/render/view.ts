@@ -1,7 +1,8 @@
 import { AVENUE_END, CROSS_END } from '../sim/network.ts'
 import { vehiclePose } from '../sim/simulation.ts'
 import type { Junction } from '../sim/network.ts'
-import type { TrafficSimulation } from '../sim/simulation.ts'
+import type { TrafficSimulation, Vehicle } from '../sim/simulation.ts'
+import { appearance } from './fleet/catalog.ts'
 import { light } from '../sim/signals.ts'
 import type { Lamp } from '../sim/signals.ts'
 import { drawHeadlights, drawVehicle } from './vehicles.ts'
@@ -90,6 +91,8 @@ export class View {
   cameras: Camera[] = []
   private heads: {x: number, y: number, radius: number, camera: Camera}[] = []
   openCamera?: (camera: Camera) => void
+  openVehicle?: (vehicle: Vehicle) => void
+  private fraction = 1
   private ratio = 1
   private rotation = false
   private w = 0
@@ -229,6 +232,17 @@ export class View {
     return best
   }
 
+  private carAt(x: number, y: number) {
+    const p = this.local(x,y)
+    return this.sim.vehicles.find(v => {
+      const pos = vehiclePose(v,this.fraction)
+      const dx = p.x-pos.x, dy = p.y-pos.y
+      const u = Math.cos(pos.angle), r = Math.sin(pos.angle)
+      const {length,width} = appearance(v).model
+      return Math.abs(dx*u+dy*r) <= length/2 && Math.abs(dy*u-dx*r) <= width/2
+    })
+  }
+
   private listen() {
     const canvas = this.canvas
     canvas.addEventListener('wheel', e => {
@@ -247,7 +261,7 @@ export class View {
       const x = e.offsetX, y = e.offsetY
       if (!prev) {
         this.hover = this.pick(x, y)
-        canvas.style.cursor = this.hover >= 0 || this.signalAt(x, y) ? 'pointer' : 'grab'
+        canvas.style.cursor = this.hover >= 0 || this.signalAt(x, y) || this.carAt(x,y) ? 'pointer' : 'grab'
         return
       }
       const dx = x - prev.x, dy = y - prev.y
@@ -270,7 +284,9 @@ export class View {
     canvas.addEventListener('pointerup', e => {
       if (!this.dragged) {
         const head = this.signalAt(e.offsetX, e.offsetY)
+        const vehicle = this.carAt(e.offsetX, e.offsetY)
         if (head && this.openCamera) this.openCamera(head)
+        else if (vehicle && this.openVehicle) this.openVehicle(vehicle)
         else this.select(this.pick(e.offsetX, e.offsetY))
       }
       this.pointers.delete(e.pointerId)
@@ -394,6 +410,7 @@ export class View {
   }
 
   draw(fraction: number) {
+    this.fraction = fraction
     const c = this.c
     c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
     c.save()

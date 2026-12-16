@@ -48,6 +48,8 @@ export interface Vehicle {
   position: number
   previous: number
   speed: number
+  /** Metres travelled, continuous across lane transfers. */
+  distance: number
   factor: number
   braking: boolean
   wait: number
@@ -329,7 +331,7 @@ export class TrafficSimulation {
     this.admitted++
     const speed = Math.min(speedLimit / 3.6 * factor, gap / this.settings.headway)
     const v: Vehicle = { id: this.serial++, lane, kind, paint, position, previous: position, length,
-      speed, factor, braking: false, wait: 0, next: 0, turnAt, intent }
+      speed, distance: 0, factor, braking: false, wait: 0, next: 0, turnAt, intent }
     this.vehicles.push(v)
     group.push(v)
   }
@@ -401,6 +403,7 @@ export class TrafficSimulation {
     v.braking = speed < v.speed - 0.03 || speed < 0.5
     v.speed = Math.min(speed, remaining / DT)
     v.position += v.speed * DT
+    v.distance += v.speed * DT
     if (v.speed < 0.5) {
       v.wait += DT
       this.stoppedTicks++

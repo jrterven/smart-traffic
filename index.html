@@ -8,6 +8,7 @@
     <link rel="icon" href="./mark.svg">
     <link rel="stylesheet" href="/src/style.css">
     <link rel="stylesheet" href="/src/cameras.css">
+    <link rel="stylesheet" href="/src/fleet.css">
     <title>Smart Traffic — Intersection Simulator</title>
   </head>
   <body>
@@ -99,6 +100,7 @@
           <div class="camera-header">
             <h3><i data-icon="Cctv"></i><span>Signal cameras</span></h3>
             <select id="camera-junction" aria-label="Junction"></select>
+            <button class="open-fleet" aria-haspopup="dialog" title="3D fleet" aria-label="3D fleet"><i data-icon="CarFront"></i><span>3D fleet</span></button>
             <button class="icon-button" id="camera-grid" title="All cameras" aria-label="All cameras" aria-pressed="false"><i data-icon="LayoutGrid"></i></button>
             <button class="icon-button" id="camera-size" title="Expand cameras" aria-label="Expand cameras"><i data-icon="Maximize"></i></button>
             <button class="icon-button" id="camera-close" title="Close cameras" aria-label="Close cameras"><i data-icon="X"></i></button>
@@ -130,7 +132,10 @@
           </div>
           <small id="lock-note" hidden>Stop the run to edit its settings.</small>
           <div data-slider="density"></div>
-          <button class="field" id="vehicles"><i data-icon="SlidersHorizontal"></i>Vehicle settings<i data-icon="ChevronRight"></i></button>
+          <div class="vehicle-options">
+            <button class="field" id="vehicles"><i data-icon="SlidersHorizontal"></i>Vehicle settings<i data-icon="ChevronRight"></i></button>
+            <button class="open-fleet" aria-haspopup="dialog" title="3D fleet" aria-label="3D fleet"><i data-icon="CarFront"></i><span>3D fleet</span></button>
+          </div>
         </section>
         <section class="experiment">
           <h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01" stroke-width="3"/><path d="m3 5 2 2M3 10l2 2M3 15l2 2M21 5l-2 2m2 3-2 2m2 3-2 2"/></svg>Signal control<button id="signal-plan" hidden>Phases<i data-icon="ChevronRight"></i></button></h3>
@@ -158,6 +163,25 @@
         </div>
       </aside>
     </main>
+    <dialog id="fleet" aria-labelledby="fleet-title">
+      <div class="dialog-title">
+        <h2 id="fleet-title"><i data-icon="CarFront"></i>3D fleet</h2>
+        <button class="icon-button" aria-label="Close"><i data-icon="X"></i></button>
+      </div>
+      <div class="studio">
+        <canvas width="1280" height="720" tabindex="0" role="img" aria-describedby="spin-tip"></canvas>
+        <button id="spin" aria-pressed="false" title="Automatic rotation" aria-label="Automatic rotation"><i data-icon="Play"></i><i data-icon="Pause"></i>360°</button>
+        <button id="prev-car" class="icon-button" aria-label="Previous vehicle"><i data-icon="ChevronRight"></i></button>
+        <button id="next-car" class="icon-button" aria-label="Next vehicle"><i data-icon="ChevronRight"></i></button>
+        <small id="spin-tip"><i data-icon="RotateCcw"></i>Drag to rotate or use the arrow keys</small>
+      </div>
+      <div class="fleet-details">
+        <div><select id="fleet-model" aria-label="Make and model"></select><i data-icon="ChevronDown"></i></div>
+        <small id="model-count"></small>
+      </div>
+      <div id="finishes" role="group" aria-label="Preview color"></div>
+      <p>These vehicles are original interpretations of real models. Changing the preview color leaves traffic unchanged.</p>
+    </dialog>
     <dialog id="plan-dialog" aria-labelledby="plan-title">
       <div class="dialog-title"><h2 id="plan-title">Signal plan</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
       <h3 id="plan-site"></h3>
@@ -195,6 +219,7 @@
       <div class="dialog-title"><h2>Using Smart Traffic</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
       <p>Choose a Querétaro intersection or a test corridor in the top bar. Select a junction to inspect signals and queues. Drag to pan and scroll or pinch to zoom.</p>
       <p>Click a signal or press V to see traffic from its camera. Use the grid to watch all approaches together. The map and cameras share the same simulation clock.</p>
+      <p>Click a vehicle on the map to inspect it in 3D. Open 3D fleet to browse models, rotate them and try paint colors.</p>
       <p>Open Aerial photo to see the source image and a Google Maps link. All traffic and signal plans are simulated.</p>
       <p>Choose a traffic model, seed, duration in seconds and controller. Select ∞ to stop manually. Start runs the simulation. Stop saves the elapsed window, even while paused.</p>
       <p>Compare tests all controllers on the same demand. Results lets you revisit saved runs, reuse settings or export a CSV. Timings and arrivals are synthetic.</p>
