@@ -2,9 +2,9 @@ import { cameraController } from './cameraControl.ts'
 import { custom } from './custom.ts'
 import type { ScenarioId } from './network.ts'
 import { scenarios } from './network.ts'
-import { sitePlans } from './phases.ts'
+import { paired, sitePlans } from './phases.ts'
 import type { SiteId } from './queretaro.ts'
-import { actuated, fixed, HZ, waitPriority, wave } from './signals.ts'
+import { actuated, fixed, greenTime, HZ, waitPriority, wave } from './signals.ts'
 import type { Controller } from './signals.ts'
 import { TrafficSimulation } from './simulation.ts'
 import type { Settings } from './simulation.ts'
@@ -60,9 +60,11 @@ export function sameDemand(a: Result, b: Result) {
 }
 
 function timingKey(run: Result) {
-  const {avenueGreen, crossGreen, turnGreen, yellow, schedule} = run.settings
-  const extension = sitePlans[run.scenario as SiteId]?.some(p => p.extension)
-  return JSON.stringify([schedule ?? [avenueGreen, crossGreen, extension ? turnGreen : null], yellow])
+  // Use the phase editor's ordered id-duration format even for untouched plans.
+  const plan = sitePlans[run.scenario as SiteId] ?? paired
+  const schedule = run.settings.schedule ?? plan.map((phase,i) =>
+    (i + 1) + '-' + greenTime(phase,run.settings)).join('_')
+  return JSON.stringify([schedule, run.settings.yellow])
 }
 
 export function planKey(run: Result) {

@@ -99,8 +99,8 @@ export const topics = [
       {
         target: '#stats',
         title: text('Read the live counts', 'Interpreta los indicadores'),
-        intro: text('Vehicles counts traffic on the map now. Road totals count vehicles that have crossed the stop line since the start. Tap for details.',
-          'Vehículos muestra cuántos hay ahora en el mapa. Los totales por vialidad cuentan los que pasaron la línea de alto. Toca para ver detalles.'),
+        intro: text('Vehicles counts traffic on the map now. Road totals count vehicles that have crossed the stop line since the start. After closing help, tap the panel for details.',
+          'Vehículos muestra cuántos hay ahora en el mapa. Los totales por vialidad cuentan los que pasaron la línea de alto. Al cerrar la ayuda, toca el panel para ver detalles.'),
         detail: text('Speed and wait are averages over active vehicles. Turns count on the incoming road. One vehicle may pass several signals, but counts once in the unique total.',
           'La velocidad y la espera son promedios de los vehículos activos. Una vuelta cuenta en la calle de entrada. El mismo vehículo puede cruzar varios semáforos y contar una sola vez en el total de únicos.'),
       },

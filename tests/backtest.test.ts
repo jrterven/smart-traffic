@@ -158,3 +158,32 @@ test('fixed baselines stay paired after another timing plan is saved or selected
     assert.equal(comparisonRows([camera17,other])[0].baseline,undefined)
   }
 })
+
+test('saving unchanged phases keeps the fixed reference and deduplicates matching runs', () => {
+  const site = 'cerro-blanco-fray-luis'
+  const settings = {density:20,seed:42}
+  function trial(policy: 'fixed' | 'camera', schedule?: string) {
+    const sim = new TrafficSimulation(site,{...settings,schedule},controllers[policy])
+    advanceTrial(sim,50 * HZ,50 * HZ)
+    return result(sim,policy)
+  }
+  const saved = trial('fixed','1-17_2-17_3-17_4-17')
+  const fixed = trial('fixed')
+  const camera = trial('camera')
+  assert.deepEqual(saved.metrics,fixed.metrics)
+  assert.ok(sameDemand(saved,camera))
+  const rows = comparableRuns(camera,[saved,fixed])
+  assert.deepEqual(rows,[saved,camera])
+  assert.equal(comparisonRows(rows)[1].delta,4)
+  assert.equal(comparisonRows([camera,saved],planKey(fixed))[0].baseline,saved)
+  assert.notEqual(planKey(saved),planKey(trial('fixed','1-17_2-17_3-18_4-17')))
+})
+
+test('timing keys use the active green duration of each protected turn', () => {
+  const fixed = result(new TrafficSimulation('constituyentes-pasteur',{
+    avenueGreen:30, crossGreen:20, turnGreen:9,
+  }),'fixed')
+  const saved = {...fixed,settings:{...fixed.settings,turnGreen:16,schedule:'1-30_2-9_3-9_4-20'}}
+  assert.equal(planKey(saved),planKey(fixed))
+  assert.notEqual(planKey(saved),planKey({...fixed,settings:{...fixed.settings,turnGreen:10}}))
+})

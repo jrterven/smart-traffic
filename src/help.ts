@@ -23,7 +23,7 @@ function buildTopics(start: (target: string) => void) {
       show.append(createElement(ScanEye),label)
       show.setAttribute('aria-label',label + ' · ' + step.title)
       show.onclick = () => start(step.target)
-      if ('city' in step && step.city) show.className = 'city-only'
+      if ('city' in step && step.city) entry.className = 'city-only'
       title.append(show)
       entry.append(title)
       for (const text of [step.intro,step.detail]) {

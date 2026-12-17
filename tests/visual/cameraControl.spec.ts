@@ -37,6 +37,24 @@ test('history keeps matching fixed baselines and permits an explicit override', 
   expect(errors).toEqual([])
 })
 
+test('unchanged phases saved in the editor match the default camera plan in history', async ({page}) => {
+  await load(page,trial.replace('controller=camera','controller=fixed'))
+  await page.locator('#signal-plan').click()
+  await page.locator('#edit-phases').click()
+  await page.locator('#save-phases').click()
+  await expect(page).toHaveURL(/schedule=1-17_2-17_3-17_4-17/)
+  for (const policy of ['fixed','camera']) {
+    if (policy === 'camera') await load(page)
+    await page.locator('#step').evaluate((button: HTMLButtonElement) => {
+      for (let i=0; i<50; i++) button.click()
+    })
+    await expect(page.locator('#analytics')).toBeVisible()
+  }
+  const rows = page.locator('#ranking tbody tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({hasText:'Por cámaras'}).locator('td').nth(2)).toHaveText('+4')
+})
+
 test('a heavy comparison uses a worker and cancellation leaves no partial results', async ({page}) => {
   await load(page,'/?site=central&density=100&seconds=300&controller=camera')
   const started = page.waitForEvent('worker')
