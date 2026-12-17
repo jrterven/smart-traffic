@@ -2,6 +2,8 @@ import { cameraController } from './cameraControl.ts'
 import { custom } from './custom.ts'
 import type { ScenarioId } from './network.ts'
 import { scenarios } from './network.ts'
+import { sitePlans } from './phases.ts'
+import type { SiteId } from './queretaro.ts'
 import { actuated, fixed, HZ, waitPriority, wave } from './signals.ts'
 import type { Controller } from './signals.ts'
 import { TrafficSimulation } from './simulation.ts'
@@ -57,9 +59,26 @@ export function sameDemand(a: Result, b: Result) {
     inputs.every(key => a.settings[key] === b.settings[key])
 }
 
-export function planKey(run: Result) {
+function timingKey(run: Result) {
   const {avenueGreen, crossGreen, turnGreen, yellow, schedule} = run.settings
-  return JSON.stringify([run.policy, run.customName, schedule ?? [avenueGreen, crossGreen, turnGreen], yellow])
+  const extension = sitePlans[run.scenario as SiteId]?.some(p => p.extension)
+  return JSON.stringify([schedule ?? [avenueGreen, crossGreen, extension ? turnGreen : null], yellow])
+}
+
+export function planKey(run: Result) {
+  return JSON.stringify([run.policy, run.customName, timingKey(run)])
+}
+
+// Input rows already share a demand stream. Never silently substitute another
+// timing plan if the matching fixed run has dropped out of history.
+export function comparisonRows(rows: Result[], reference?: string) {
+  const manual = rows.find(r => planKey(r) === reference)
+  const fixed = new Map(rows.filter(r => r.policy === 'fixed').map(r => [timingKey(r), r]))
+  return rows.map(run => {
+    const baseline = manual ?? fixed.get(timingKey(run))
+    const delta = baseline ? run.metrics.passed - baseline.metrics.passed : undefined
+    return {run, baseline, delta}
+  })
 }
 
 // History is newest first. Keep the selected run and one row per distinct plan.
@@ -69,7 +88,10 @@ export function comparableRuns(selected: Result, history: Result[]) {
     if (sameDemand(selected, run) && !plans.has(planKey(run))) plans.set(planKey(run), run)
   }
   const order = availablePolicies(selected.scenario)
-  return Array.from(plans.values()).sort((a, b) => order.indexOf(a.policy) - order.indexOf(b.policy))
+  const timings = [...new Set(Array.from(plans.values(), timingKey))]
+  return Array.from(plans.values()).sort((a, b) =>
+    timings.indexOf(timingKey(a)) - timings.indexOf(timingKey(b)) ||
+    order.indexOf(a.policy) - order.indexOf(b.policy))
 }
 
 export interface CustomPolicy {
@@ -80,9 +102,9 @@ export interface CustomPolicy {
 
 // Yield often enough to let a browser display progress or cancel the experiment.
 // Node clients can consume the same generator synchronously.
-export function* compare(scenario: ScenarioId, settings: Settings, seconds: number, registered?: CustomPolicy) {
+export function* compare(scenario: ScenarioId, settings: Settings, seconds: number, registered?: CustomPolicy,
+    policies = availablePolicies(scenario)) {
   const end = durationTicks(seconds)
-  const policies = availablePolicies(scenario)
   const results: Result[] = []
   for (const [index, policy] of policies.entries()) {
     const extension = policy === 'custom' ? registered : undefined

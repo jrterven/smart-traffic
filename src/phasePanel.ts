@@ -127,7 +127,7 @@ export function showPlan(sim: TrafficSimulation, policy: Policy, locked: boolean
     li.append(index, label, moves, duration)
     return li
   }))
-  get('plan-timing').textContent = (timed ? t(policy === 'fixed' ? 'Green time per phase.' : 'Maximum green time per phase.') + ' ' : '') +
+  get('plan-timing').textContent = (timed ? t(policy === 'fixed' ? 'Green time per phase.' : 'Green limits apply when another movement needs service.') + ' ' : '') +
     t('Yellow light') + ' ' + sim.settings.yellow + ' s · ' + t('All red until clear') + ' (≥ ' + ALL_RED + ' s)'
   dialog.showModal()
   updateSitePanel(sim, !get('inspect').hidden)

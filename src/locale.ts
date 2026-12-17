@@ -84,7 +84,13 @@ const messages: Record<string, string> = {
   'Controller comparison': 'Comparación de algoritmos',
   'Controller': 'Algoritmo',
   'Same demand': 'Misma demanda',
-  'Change in unique vehicles vs.': 'Δ de vehículos únicos respecto a',
+  'Δ in unique vehicles': 'Δ de vehículos únicos',
+  'Reference for Δ': 'Referencia para Δ',
+  'Fixed time for each matching plan': 'Tiempos fijos de cada plan',
+  'N/A': 'N/D',
+  'N/A means there is no fixed run for that plan.': 'N/D indica que falta la prueba de tiempos fijos para ese plan.',
+  'Maximum green with demand on red': 'Verde máximo con demanda en rojo',
+  'Green limits / yellow': 'Límites de verde / amarillo',
   'Vehicles by road': 'Vehículos por vialidad',
   'Unique': 'Únicos',
   'Blocked': 'Bloqueados',
@@ -100,7 +106,7 @@ const messages: Record<string, string> = {
   'Browser storage is unavailable. Results will be lost on reload.': 'El almacenamiento local no está disponible. Al recargar se perderán los resultados.',
   'Custom controller unavailable. Loaded traffic with fixed time.': 'Falta el algoritmo personalizado. Se cargó el tráfico con tiempos fijos.',
   'Controller error. Run discarded and fixed time restored.': 'Error del algoritmo. Se descartó la prueba y se restauraron los tiempos fijos.',
-  'Comparison stopped. Check the custom controller.': 'Se interrumpió la comparación. Revisa el algoritmo personalizado.',
+  'Comparison stopped. No partial results were saved.': 'Se interrumpió la comparación. Se descartaron los resultados parciales.',
   'Test corridors': 'Corredores de prueba',
   'Simulating': 'Simulando',
   'Paused': 'En pausa',
@@ -195,7 +201,7 @@ const messages: Record<string, string> = {
     'Plan estimado · Se alternan las dos vialidades. Falta confirmar la secuencia de este cruce.',
   'Green': 'Verde',
   'Green time per phase.': 'Se muestra el tiempo de verde por fase.',
-  'Maximum green time per phase.': 'Se muestra el tiempo máximo de verde por fase.',
+  'Green limits apply when another movement needs service.': 'El verde máximo solo se aplica si hay demanda en rojo.',
   'Adaptive': 'Variable',
   'All red until clear': 'Todo en rojo hasta liberar el cruce',
   'Previous simulation version': 'Versión anterior del simulador',
@@ -220,8 +226,8 @@ const messages: Record<string, string> = {
   'At Cerro Blanco, suppose green is set to 17 s. At 8 s, the last car clears the stop line and three cars are waiting at red. Yellow starts 9 s early.':
     'Ejemplo en Cerro Blanco con 17 s de verde. A los 8 s pasa el último auto y hay tres detenidos en rojo. El amarillo empieza 9 s antes.',
   'What happens at the green limit?': '¿Qué pasa al llegar al límite de verde?',
-  'At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. If a red turn arrow shares a camera with a green light, a stopped vehicle can also trigger a change because the camera cannot tell who will turn.':
-    'Un vehículo visible en rojo activa el cambio aunque siga en movimiento y aún haya tráfico en verde. Si nadie más necesita pasar, se mantiene el verde. Si una flecha roja comparte cámara con un verde, un auto detenido también puede activar el cambio porque la cámara no sabe si va a dar vuelta.',
+  'At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.':
+    'Un vehículo visible en rojo activa el cambio aunque siga en movimiento y aún haya tráfico en verde. Si nadie más necesita pasar, se mantiene el verde. Si el acceso tiene verde y la flecha izquierda está en rojo, solo cuentan los vehículos detenidos en carriles que permiten esa vuelta. La cámara no sabe quién va a girar.',
   'Which direction goes next?': '¿Qué sentido sigue?',
   'After yellow, all lights stay red for at least one second and until the junction is clear. The next phase follows the configured order, including protected turns. Even an empty phase gets its minimum green.':
     'Tras el amarillo, todos los semáforos quedan en rojo al menos un segundo y hasta que se despeje el cruce. Se respetan el orden de las fases y las vueltas protegidas. Incluso una fase vacía recibe su verde mínimo.',

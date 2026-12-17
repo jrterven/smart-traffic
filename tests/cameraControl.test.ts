@@ -16,8 +16,8 @@ function empty(site: ScenarioId = centro, schedule?: string) {
   return sim
 }
 
-function add(sim: TrafficSimulation, axis: Axis, dir: Direction, gap = 1, speed = 0) {
-  const lane = sim.network.lanes.find(l => l.source && l.axis === axis && l.dir === dir)!
+function add(sim: TrafficSimulation, axis: Axis, dir: Direction, gap = 1, speed = 0, index = 0) {
+  const lane = sim.network.lanes.find(l => l.source && l.axis === axis && l.dir === dir && l.index === index)!
   const length = models.car.length
   const position = lane.stops[0].at - gap - length/2
   sim.vehicles.push({id:sim.vehicles.length, lane, kind:'car', paint:0, length, speed,
@@ -105,4 +105,40 @@ test('headless camera comparison matches seeded playback, reset, replay link and
   const link = presetURL(new URL('https://example.org'),centro,sim.settings,'camera',seconds)
   assert.deepEqual(readPreset(link.searchParams,centro),{policy:'camera',settings:sim.settings,seconds})
   assert.match(comparisonCSV(step.value),/,camera,/)
+})
+
+test('a red arrow only accepts stopped vehicles in lanes connected to that turn', () => {
+  for (const site of ['constituyentes-pasteur','constituyentes-corregidora'] as const) {
+    const sim = empty(site)
+    const limit = sim.settings.avenueGreen
+    add(sim,'avenue',1,1,0,1)
+    const lane = sim.vehicles[0].lane
+    assert.equal(lane.stops[0].left,undefined)
+    assert.equal(cameraDetections(sim)[0].detections[0].laneId,lane.id)
+    assert.equal(decision(sim,limit),'avenue')
+    add(sim,'avenue',1,1,0.5)
+    assert.ok(sim.vehicles[1].lane.stops[0].left)
+    assert.equal(decision(sim,limit),'avenue')
+    sim.vehicles[1].speed = 0
+    assert.equal(decision(sim,limit),'next')
+  }
+})
+
+test('a quiet approach holds past its limit until a visible competitor arrives', () => {
+  const sim = empty()
+  advanceTrial(sim,60*HZ,60*HZ)
+  assert.equal(sim.signals[0].ticks,60*HZ)
+  add(sim,'cross',1,22,4)
+  advanceTrial(sim,60.5*HZ,HZ)
+  assert.equal(sim.signals[0].stage,'yellow')
+})
+
+test('a corridor shares positions within a tick without carrying decisions across runs', () => {
+  const sim = new TrafficSimulation('central',{density:60,seed:42},controllers.camera)
+  const end = 15*HZ
+  advanceTrial(sim,end,end)
+  const first = sim.metrics()
+  sim.reset()
+  while (!advanceTrial(sim,end,7)) cameraDetections(sim,1)
+  assert.deepEqual(sim.metrics(),first)
 })

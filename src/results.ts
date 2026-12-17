@@ -1,4 +1,5 @@
-import { comparableRuns, compare, planKey, sameDemand, usesGreenLimit } from './sim/backtest.ts'
+import { runComparison } from './compareClient.ts'
+import { comparableRuns, comparisonRows, planKey, sameDemand, usesGreenLimit } from './sim/backtest.ts'
 import type { CustomPolicy, Result } from './sim/backtest.ts'
 import { scenarios } from './sim/network.ts'
 import { comparisonCSV } from './sim/export.ts'
@@ -17,7 +18,8 @@ const saved: Result[] = []
 let shown: Result | undefined
 let latest: Result | undefined
 let active = false
-let generation = 0
+const reference = get<HTMLSelectElement>('delta-reference')
+let batch: AbortController | undefined
 let busy = false
 
 try {
@@ -83,9 +85,9 @@ function render(run: Result) {
   const legacy = !m.byApproach
   const plan = site ? sitePlans[run.scenario as SiteId] : []
   const extraGreen = !legacy && plan.some(p => p.extension)
-  const times = (entry: Result) => {
+  const times = (entry: Result, showPlan = false) => {
     const {schedule, avenueGreen, crossGreen, turnGreen, yellow} = entry.settings
-    const timed = entry.policy === 'fixed' || usesGreenLimit(entry.policy) || entry.policy === 'wave'
+    const timed = showPlan || entry.policy === 'fixed' || usesGreenLimit(entry.policy) || entry.policy === 'wave'
     const custom = schedule && scheduledPhases(schedule, plan)
     if (custom) {
       const groups = custom.order.map((id, i) => 'P' + id + (timed ? ' ' + custom.phases[i].seconds + 's' : ''))
@@ -94,6 +96,8 @@ function render(run: Result) {
     if (!timed) return t('Yellow light') + ' ' + yellow + ' s'
     return [avenueGreen, crossGreen, ...(extraGreen ? [turnGreen] : []), yellow].join(' / ') + ' s'
   }
+  const planLabel = (entry: Result) =>
+    (entry.policy === 'wait' || entry.policy === 'custom' ? t('Plan') + ' · ' : '') + times(entry,true)
   const replay = get<HTMLAnchorElement>('replay')
   replay.hidden = legacy || !!run.customName || !shown || m.time > 86400
   if (!replay.hidden) replay.href = presetURL(new URL(location.href), run.scenario, s, run.policy, m.time).href
@@ -112,17 +116,25 @@ function render(run: Result) {
   const rows = active || !m.time ? [run] : comparableRuns(run, saved)
   get('comparison').hidden = rows.length < 2
   if (rows.length > 1) {
-    const baseline = rows[0]
-    get('baseline').textContent = t('Change in unique vehicles vs.') + ' ' + policyLabel(baseline) +
-      ' · ' + t('Same demand') + ' ' + m.demandId
+    const previous = reference.value
+    reference.replaceChildren(new Option(t('Fixed time for each matching plan'), ''),
+      ...rows.map(entry => new Option(policyLabel(entry) + ' · ' + planLabel(entry), planKey(entry))))
+    if (rows.some(entry => planKey(entry) === previous)) reference.value = previous
+    reference.onchange = () => render(run)
+    const comparisons = comparisonRows(rows, reference.value)
+    const missing = comparisons.some(row => !row.baseline)
+    get('baseline').textContent = t('Δ in unique vehicles') + ' · ' + t('Same demand') + ' ' + m.demandId +
+      (missing ? ' · ' + t('N/A means there is no fixed run for that plan.') : '')
     table('ranking', [t('Controller'), t('Unique'), 'Δ', ...m.byRoad.map(r => roadLabel(r.name)), t('Blocked'), t('Stopped (veh·s)')],
-      rows.map(entry => {
-        const delta = entry.metrics.passed - baseline.metrics.passed
+      comparisons.map(({run:entry, baseline, delta}) => {
         const button = element('button', policyLabel(entry))
-        button.append(element('small', times(entry)))
-        button.onclick = () => select(entry)
-        const change = element('b', entry === baseline ? '—' : (delta > 0 ? '+' : '') + delta)
-        change.className = delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''
+        button.append(element('small', planLabel(entry)))
+        button.onclick = () => {
+          select(entry)
+          get('comparison').scrollIntoView({block:'nearest'})
+        }
+        const change = element('b', delta === undefined ? t('N/A') : entry === baseline ? '—' : (delta > 0 ? '+' : '') + delta)
+        change.className = !delta ? '' : delta > 0 ? 'gain' : 'loss'
         return [button, entry.metrics.passed, change, ...entry.metrics.byRoad.map(r => r.vehicles), entry.metrics.blocked,
           Math.round(entry.metrics.stoppedSeconds)]
       }), rows.indexOf(run))
@@ -159,7 +171,7 @@ function render(run: Result) {
     'Right turns from curb lane': s.turns + '%', 'Speed variation': s.variation + '%', 'Following time': s.headway + ' s',
     ...(!legacy && plan.some(p => p.left) ? {[site?.northEntryOnly ? 'Left turns from south Pasteur' : 'Left turns from inner lane']: s.leftTurns + '%'} : {}),
     ...(extraGreen && !s.schedule ? {'Green with turn arrow': s.turnGreen + ' s'} : {}),
-    [s.schedule ? 'Custom plan' : 'Green times / yellow']: times(run),
+    [s.schedule ? 'Custom plan' : usesGreenLimit(run.policy) ? 'Green limits / yellow' : 'Green times / yellow']: times(run),
     'Demand checksum': m.demandId,
   }
   get('report').replaceChildren(...Object.entries(details).map(([name, value]) => {
@@ -199,6 +211,7 @@ export function resultsPanel(options: {
     active = options.locked()
     history.replaceChildren(...saved.map((run, i) => new Option((i + 1) + ' · ' + label(run), String(i))))
     if (!latest) history.prepend(new Option(t('Current run') + ' · ' + scenarios[options.current().scenario].name, '-1'))
+    reference.value = ''
     select(chosen ?? latest)
     if (!shown) render(options.current())
     if (!dialog.open) dialog.showModal()
@@ -206,34 +219,37 @@ export function resultsPanel(options: {
   }
 
   async function compareAll(source: Result, seconds: number) {
-    const token = ++generation
+    batch?.abort()
+    const request = new AbortController()
+    batch = request
     if (!dialog.open) dialog.showModal()
     setBusy(true)
     const progress = get('calculating').querySelector('progress')!
     progress.value = 0
-    const job = compare(source.scenario, source.settings, seconds, options.custom())
     try {
-      while (true) {
-        await new Promise(resolve => setTimeout(resolve, 0))
-        if (!dialog.open || generation !== token) return
-        const step = job.next()
-        if (step.done) {
-          save(...step.value)
-          open(step.value.find(r => r.policy === source.policy) ?? step.value[0])
-          return
-        }
-        progress.value = step.value
-      }
+      const runs = await runComparison(source,seconds,options.custom(),request.signal,
+        value => { progress.value = value })
+      if (request.signal.aborted || !dialog.open) return
+      save(...runs)
+      open(runs.find(r => r.policy === source.policy) ?? runs[0])
     } catch (error) {
+      if (request.signal.aborted) return
       console.error(error)
       dialog.close()
-      options.notify('Comparison stopped. Check the custom controller.')
+      options.notify('Comparison stopped. No partial results were saved.')
+    } finally {
+      if (batch === request) batch = undefined
     }
   }
 
-  dialog.addEventListener('close', () => { generation++; setBusy(false) })
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return
+    batch?.abort()
+    setBusy(false)
+  })
   get('cancel').onclick = () => dialog.close()
   history.onchange = () => {
+    reference.value = ''
     select(saved[Number(history.value)])
     if (!shown) render(options.current())
   }

@@ -56,7 +56,7 @@ Select **Camera counts** or set `controller=camera` in a replay URL. For a headl
 
 - Starting at five seconds of green, check every ten ticks (0.5 s). Combine all cameras served by the active phase. An opposite direction on the same street can have its own red light.
 - Before the configured green duration, request `'next'` only if every served camera is empty and a red approach sees at least one vehicle moving below 0.5 m/s. A moving arrival on green keeps the phase active.
-- At or after that duration, any visible arrival on red can request a change. A camera shared with a red turn arrow cannot infer turn intent, so a stopped vehicle on that approach can also request a change at this point. With no competing demand, keep green and continue sampling.
+- At or after that duration, any visible arrival on red can request a change. If a red left arrow shares the camera with a green signal, only a stopped vehicle in a lane connected to that turn can request it. A shared lane can still contain a through driver. The controller uses visible lane IDs and speed without reading driver intent. With no competing demand, keep green and continue sampling.
 - Advance one phase at a time, preserving the configured order, protected turns, yellow and all-red clearance. The next phase can be empty and still receives its minimum green.
 
 ## Controller contract
@@ -141,9 +141,11 @@ node examples/compare.ts constituyentes-pasteur --model poisson --seed 42 --dens
 node examples/compare.ts queretaro --model platoons --seed 73 --seconds 600
 ```
 
+Browser comparisons run the bundled controllers in a dedicated Web Worker. A controller registered from the console keeps its closure and runs in short batches on the page. Canceling or closing the dialog discards the entire unfinished comparison. The camera controller shares vehicle poses between junctions within a tick and stops scanning a depth buffer as soon as one qualifying vehicle has four visible samples. All occluders participate in the depth pass.
+
 The [comparison engine](../src/sim/backtest.ts) runs each applicable policy to the same 50 ms tick. The browser accepts seeds from 0 to 2,147,483,647 and timed tests of 0.05 to 86,400 seconds. Select ∞ for manual stopping. Pause and playback speed leave simulated time unchanged between ticks. A manual stop preserves the exact duration for comparison.
 
-Results groups runs by location, model, seed, traffic and vehicle settings, elapsed time, offered volume and an arrival checksum. The checksum is a diagnostic over candidate tick, lane and vehicle attributes, including warmup. The table shows one row per distinct controller name and timing configuration. Δ subtracts the first row's unique count, with fixed time first when available. Green wave is available only on test corridors. **Wait priority** switches when opposing detector wait exceeds current detector wait by ten vehicle-seconds, or after 35 seconds with opposing demand. The common minimum-green and clearance rules still apply.
+Results groups runs by location, model, seed, traffic and vehicle settings, elapsed time, offered volume and an arrival checksum. The checksum is a diagnostic over candidate tick, lane and vehicle attributes, including warmup. The table shows one row per distinct controller name and timing configuration. By default, Δ subtracts the unique count for fixed timing with the same phase order, green settings and yellow duration. A missing match shows **N/A**. **Reference for Δ** lets you choose one run as the baseline for the entire table. Changing that selection only affects the displayed differences. Green wave is available only on test corridors. **Wait priority** switches when opposing detector wait exceeds current detector wait by ten vehicle-seconds, or after 35 seconds with opposing demand. The common minimum-green and clearance rules still apply.
 
 ## Reading results
 

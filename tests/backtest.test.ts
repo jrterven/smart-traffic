@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advanceTrial, compare, comparableRuns, controllers, durationTicks, result, sameDemand } from '../src/sim/backtest.ts'
+import { advanceTrial, compare, comparableRuns, comparisonRows, planKey, controllers, durationTicks, result, sameDemand } from '../src/sim/backtest.ts'
 import { arrivalGap, demandMultiplier, trafficModels } from '../src/sim/demand.ts'
 import { comparisonCSV, csvRow } from '../src/sim/export.ts'
 import { HZ } from '../src/sim/signals.ts'
@@ -133,4 +133,28 @@ test('replay links preserve traffic, policy and manually stopped times', async (
   assert.equal(url.searchParams.get('lang'), 'es')
   const bad = readPreset(new URLSearchParams('model=other&seed=-1&density=101&seconds=NaN&controller=wave'), 'constituyentes-pasteur')
   assert.deepEqual(bad, {settings: defaults, policy: 'fixed', seconds: 300})
+})
+
+test('fixed baselines stay paired after another timing plan is saved or selected', () => {
+  function trial(seconds: number) {
+    const job = compare('cerro-blanco-fray-luis',
+      {...defaults, speedLimit:40, seed:42, density:20, avenueGreen:seconds, crossGreen:seconds},
+      50,undefined,['fixed','camera'])
+    let step = job.next()
+    while (!step.done) step = job.next()
+    return step.value
+  }
+  const [fixed17,camera17] = trial(17)
+  const [fixed8,camera8] = trial(8)
+  const history = [fixed8,camera8,fixed17,camera17]
+  const rows = comparableRuns(camera17,history)
+  assert.deepEqual(rows,[fixed17,camera17,fixed8,camera8])
+  assert.deepEqual(rows.map(r=>r.metrics.passed),[18,22,25,25])
+  assert.deepEqual(comparisonRows(rows).map(r=>r.delta),[0,4,0,0])
+  assert.equal(comparisonRows(rows,planKey(fixed8))[1].delta,-3)
+  assert.equal(comparisonRows([camera17,fixed8])[0].delta,undefined)
+  for (const overrides of [{yellow:4},{schedule:'2-17_1-17_3-17_4-17'}]) {
+    const other = {...fixed17,settings:{...fixed17.settings,...overrides}}
+    assert.equal(comparisonRows([camera17,other])[0].baseline,undefined)
+  }
 })

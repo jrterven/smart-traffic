@@ -92,8 +92,7 @@ function updateSlider(name: SliderKey) {
   const street = name === 'avenueGreen' ? site?.avenue : name === 'crossGreen' ? site?.cross : undefined
   const caption = street ? (spanish ? 'Verde en ' + street.name : street.name + ' green')
     : t(name === 'leftTurns' && site?.northEntryOnly ? 'Left turns from south Pasteur' : label)
-  get('label[for=' + name + ']').textContent = usesGreenLimit(policy) && name.endsWith('Green')
-    ? (spanish ? caption.replace('Verde', 'Verde máx.') : 'Max. ' + (street ? caption : caption.toLowerCase())) : caption
+  get('label[for=' + name + ']').textContent = caption
 }
 for (const field of all('[data-slider]')) {
   const name = field.dataset.slider as SliderKey
@@ -161,6 +160,7 @@ function pickPolicy(key: Policy) {
     ? 'Running the queue example. Edit src/sim/custom.ts or connect a function with the Controller API.'
     : 'Your registered controller is active.')
   const hideGreen = key === 'custom' || key === 'wait' || !!sim.settings.schedule
+  get('#green-limit').hidden = hideGreen || !usesGreenLimit(key)
   get('[data-slider=avenueGreen]').hidden = get('[data-slider=crossGreen]').hidden = hideGreen
   get('[data-slider=turnGreen]').hidden = hideGreen || !sim.network.plan.some(p => p.extension)
   get('#signal-plan').replaceChildren(t(sim.settings.schedule ? 'Custom plan' : 'Phases'), icon('ChevronRight'))

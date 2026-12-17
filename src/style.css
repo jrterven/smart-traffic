@@ -83,6 +83,7 @@ input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px #61e8b71a 
 .field svg, .footer svg, .action svg { color: #b6bbc4; width: 16px; height: 16px }
 .field svg:last-child { margin-left: auto }
 #custom-info, #camera-info { margin: 0; line-height: 1.6; font-size: 13px; color: var(--muted) }
+#green-limit { font-size: 13px; font-weight: 580; margin-bottom: -6px }
 .policy-selector { display: flex; gap: 8px }
 #camera-help { flex-shrink: 0; gap: 6px; padding: 0 10px; font-size: 13px; color: var(--accent); background: #61e8b714; opacity: 1 }
 #camera-help:hover { background: #61e8b723 }
@@ -430,7 +431,9 @@ body:not(.in-trial) #run { width: auto; padding: 0 19px; gap: 7px; border-radius
 #analytics .action svg { width: 16px; height: 16px }
 #analytics .primary svg { background: transparent }
 .history-label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 6px }
-#history { width: 100%; font: inherit; font-size: 13px; font-weight: 520; background: #23272e; color: #fff; padding: 9px 10px; border: 1px solid #41464e; border-radius: 8px; text-overflow: ellipsis; cursor: pointer }
+.baseline-control { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 13px }
+#analytics #delta-reference { flex: 1 1 200px; min-width: 0; max-width: 100%; padding: 7px 9px }
+#history, #delta-reference { width: 100%; font: inherit; font-size: 13px; font-weight: 520; background: #23272e; color: #fff; padding: 9px 10px; border: 1px solid #41464e; border-radius: 8px; text-overflow: ellipsis; cursor: pointer }
 #analytics #summary { margin: 10px 0 14px; color: #c1c8d2 }
 #headline { display: grid; grid-template-columns: repeat(4, 1fr); padding: 15px 0; border: 1px solid var(--edge); border-radius: 11px; background: #111418 }
 #headline div { padding: 0 16px; font-size: 12px; color: #bfc5ce }
