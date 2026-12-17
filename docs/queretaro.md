@@ -56,7 +56,9 @@ Photo © geografia_en_viz via [OpenAerialMap](https://api.openaerialmap.org/meta
 
 **Cerro Blanco × Fray Luis de León** follows a local observation of one incoming approach at a time, turns included. The [municipal works report](https://municipiodequeretaro.gob.mx/wp-content/uploads/avancefisicofinancieromarzo2020.pdf#page=46) documents signal installation. The default sequence and the assignment of left arrows to all four approaches are assumptions. Each row below opens one incoming direction for through traffic, protected left turns and normal right turns. Approaches are labeled by **origin** on the north-up map. A southwest approach travels northeast.
 
-The default plan uses a field observation of 17 seconds of green and 3 seconds of yellow reported on December 16, 2026. Applying that measurement to all four approaches is a modeling assumption. The default fixed cycle takes at least 84 seconds, including at least one second of all red after each yellow. Clearance can take longer if vehicles are still crossing.
+The [approach video at 7:25](https://www.youtube.com/watch?v=WCZTXizM7x8&t=445s) shows the amber lamps before red. The two-second flashing interval and one flash per simulated second are modeling choices across all ten sites. They have not been measured for each approach. The map and camera badges use the same 50 ms simulation ticks. Green arrows flash with the through lamps while red arrows stay lit.
+
+The default plan uses a field observation of 17 seconds of green and 3 seconds of yellow reported on December 16, 2026. Applying that measurement to all four approaches is a modeling assumption. The last 2 seconds of each 17-second fixed green flash by default. The default fixed cycle takes at least 84 seconds, including at least one second of all red after each yellow. Clearance can take longer if vehicles are still crossing.
 
 | Default phase | Incoming street | From | Green | Yellow |
 | --- | --- | --- | --- | --- |

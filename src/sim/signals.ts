@@ -11,6 +11,7 @@ export interface Timings {
   avenueGreen: number
   crossGreen: number
   turnGreen: number
+  flashingGreen: number
   yellow: number
 }
 export interface Signal {
@@ -19,6 +20,8 @@ export interface Signal {
   index?: number
   stage: 'green' | 'yellow' | 'clearance'
   ticks: number
+  /** Remaining warning ticks. The movement still has green permission. */
+  flashTicks?: number
 }
 export interface Detector {
   approaching: number
@@ -32,6 +35,7 @@ export interface JunctionState {
   axis: Axis
   stage: Signal['stage']
   elapsed: number
+  flashingRemaining: number
   avenue: Detector
   cross: Detector
   phaseIndex: number
@@ -72,6 +76,18 @@ export function greenTime(phase: GreenPhase, timing: Timings) {
   return phase.axis === 'avenue' ? timing.avenueGreen : timing.crossGreen
 }
 
+// Both renderers use the same simulation clock, including while paused.
+export function dimGreen(signal: Signal) {
+  return !!signal.flashTicks && (signal.flashTicks - 1) % HZ < HZ / 2
+}
+
+// A fixed plan can be joined partway through green after warmup or a reset.
+export function fixedFlashTicks(signal: Signal, timing: Timings) {
+  const seconds = Math.max(MIN_GREEN,greenTime(currentPhase(signal), timing))
+  const remaining = Math.ceil(seconds * HZ) - signal.ticks
+  return signal.stage === 'green' && remaining > 0 && remaining <= timing.flashingGreen * HZ ? remaining : 0
+}
+
 export const fixed: Controller = s => {
   const duration = greenTime(s.phases[s.phaseIndex], s.timing)
   return s.elapsed + DT >= duration ? 'next' : s.axis
@@ -100,14 +116,23 @@ export const wave: Controller = s => {
 }
 
 // A change request always advances through the site's ordered movement groups.
-export function advance(signal: Signal, request: Action, timing: Timings, occupied: boolean) {
+export function advance(signal: Signal, request: Action, timing: Timings, occupied: boolean, scheduled = false) {
   signal.ticks++
   switch (signal.stage) {
     case 'green':
-      if (request !== signal.axis && signal.ticks >= MIN_GREEN * HZ) {
-        signal.stage = 'yellow'
-        signal.ticks = 0
+      if (signal.flashTicks) {
+        // Once announced, a change cannot be retracted by a later request.
+        if (--signal.flashTicks > 0) break
+      } else if (request === signal.axis || signal.ticks < MIN_GREEN * HZ) {
+        if (scheduled) signal.flashTicks = fixedFlashTicks(signal,timing)
+        break
+      } else if (!scheduled && timing.flashingGreen) {
+        // A demand-driven controller cannot predict when it will request a change.
+        signal.flashTicks = timing.flashingGreen * HZ
+        break
       }
+      signal.stage = 'yellow'
+      signal.ticks = 0
       break
     case 'yellow':
       if (signal.ticks >= timing.yellow * HZ) {
@@ -122,6 +147,7 @@ export function advance(signal: Signal, request: Action, timing: Timings, occupi
         signal.axis = plan[signal.index].axis
         signal.stage = 'green'
         signal.ticks = 0
+        if (scheduled) signal.flashTicks = fixedFlashTicks(signal,timing)
       }
   }
 }

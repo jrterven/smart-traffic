@@ -25,6 +25,8 @@ let busy = false
 try {
   const list: Result[] = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
   for (const item of list.slice(0, keep)) {
+    // Historical runs had no transition delay, including in Querétaro.
+    item.settings.flashingGreen ??= 0
     if (Object.hasOwn(scenarios, item.scenario) && Object.hasOwn(profiles, item.settings.model) &&
       Array.isArray(item.metrics.byRoad) && Array.isArray(item.metrics.byJunction) && item.metrics.time > 0) saved.push(item)
   }
@@ -97,7 +99,8 @@ function render(run: Result) {
     return [avenueGreen, crossGreen, ...(extraGreen ? [turnGreen] : []), yellow].join(' / ') + ' s'
   }
   const planLabel = (entry: Result) =>
-    (entry.policy === 'wait' || entry.policy === 'custom' ? t('Plan') + ' · ' : '') + times(entry,true)
+    (entry.policy === 'wait' || entry.policy === 'custom' ? t('Plan') + ' · ' : '') + times(entry,true) +
+    (site ? ' · ' + t('Flashing green') + ' ' + entry.settings.flashingGreen + ' s' : '')
   const replay = get<HTMLAnchorElement>('replay')
   replay.hidden = legacy || !!run.customName || !shown || m.time > 86400
   if (!replay.hidden) replay.href = presetURL(new URL(location.href), run.scenario, s, run.policy, m.time).href
@@ -171,6 +174,7 @@ function render(run: Result) {
     'Right turns from curb lane': s.turns + '%', 'Speed variation': s.variation + '%', 'Following time': s.headway + ' s',
     ...(!legacy && plan.some(p => p.left) ? {[site?.northEntryOnly ? 'Left turns from south Pasteur' : 'Left turns from inner lane']: s.leftTurns + '%'} : {}),
     ...(extraGreen && !s.schedule ? {'Green with turn arrow': s.turnGreen + ' s'} : {}),
+    ...(site ? {'Flashing green': s.flashingGreen + ' s'} : {}),
     [s.schedule ? 'Custom plan' : usesGreenLimit(run.policy) ? 'Green limits / yellow' : 'Green times / yellow']: times(run),
     'Demand checksum': m.demandId,
   }

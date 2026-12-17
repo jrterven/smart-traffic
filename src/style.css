@@ -84,6 +84,7 @@ input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px #61e8b71a 
 .field svg:last-child { margin-left: auto }
 #custom-info, #camera-info { margin: 0; line-height: 1.6; font-size: 13px; color: var(--muted) }
 #green-limit { font-size: 13px; font-weight: 580; margin-bottom: -6px }
+#flash-note { margin-top: -8px; color: var(--muted); font-size: 12px; line-height: 1.45 }
 .policy-selector { display: flex; gap: 8px }
 #camera-help { flex-shrink: 0; gap: 6px; padding: 0 10px; font-size: 13px; color: var(--accent); background: #61e8b714; opacity: 1 }
 #camera-help:hover { background: #61e8b723 }

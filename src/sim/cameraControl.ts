@@ -20,7 +20,7 @@ export function cameraController(sim: TrafficSimulation): Controller {
   return state => {
     const {axis, stage, elapsed, phases, phaseIndex, timing, id} = state
     const ticks = Math.round(elapsed * HZ) + 1
-    if (stage !== 'green' || ticks < MIN_GREEN * HZ || ticks % SAMPLE_TICKS) return axis
+    if (stage !== 'green' || state.flashingRemaining || ticks < MIN_GREEN * HZ || ticks % SAMPLE_TICKS) return axis
 
     const phase = phases[phaseIndex]
     const atLimit = ticks >= greenTime(phase,timing) * HZ

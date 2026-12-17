@@ -2,7 +2,7 @@ import { AVENUE_END, CROSS_END } from '../sim/network.ts'
 import type { Junction } from '../sim/network.ts'
 import type { TrafficSimulation, Vehicle } from '../sim/simulation.ts'
 import type { FleetPose } from './fleet/traffic.ts'
-import { light } from '../sim/signals.ts'
+import { dimGreen, light } from '../sim/signals.ts'
 import type { Lamp } from '../sim/signals.ts'
 import { drawHeadlights, drawVehicle } from './vehicles.ts'
 import { box, glow, terrain } from './terrain.ts'
@@ -23,21 +23,21 @@ export async function loadImages(): Promise<Images> {
 }
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max))
-const colors = { green: '#10ff91', yellow: '#ffbf13', red: '#ff3029' }
+const colors = { green: '#10ff91', yellow: '#ffbf13', red: '#ff3029', off: '#2a3034' }
 const lenses = ['red', 'yellow', 'green'] as const
 
 // Draw in the driver's frame (+x is forward). The arrow points toward
 // the receiving side of the junction even when the approach is diagonal.
-function turnHead(c: Context, y: number, state: Lamp, size: number, side: 'left' | 'right') {
+function turnHead(c: Context, y: number, state: Lamp | 'off', size: number, side: 'left' | 'right') {
   c.save()
   c.scale(size, size)
   c.translate(0, y)
   const color = colors[state]
-  glow(c, 0, 0, 18, color, 0.35)
+  if (state !== 'off') glow(c, 0, 0, 18, color, 0.35)
   box(c, -10.5, -10, 21, 21.5, 5.8, '#060609bf')
   box(c, -10, -10, 20, 20, 5.5, '#747d84')
   box(c, -9.25, -9.25, 18.5, 18.5, 5, '#080c10')
-  glow(c, 0, 0, 10, color, 0.28)
+  if (state !== 'off') glow(c, 0, 0, 10, color, 0.28)
   if (side === 'right') c.scale(1, -1)
   c.beginPath()
   c.moveTo(-5.8, 4.5)
@@ -54,11 +54,10 @@ function turnHead(c: Context, y: number, state: Lamp, size: number, side: 'left'
   c.restore()
 }
 
-function signalHead(c: Context, state: Lamp, size: number) {
+function signalHead(c: Context, state: Lamp | 'off', size: number) {
   c.save()
   c.scale(size, size)
-  const lit = (lenses.indexOf(state) - 1) * 11.7
-  glow(c, lit, 0, 26, colors[state], 0.36)
+  if (state !== 'off') glow(c, (lenses.indexOf(state) - 1) * 11.7, 0, 26, colors[state], 0.36)
   box(c, -20, -7, 41, 18, 5.6, '#06060966')
   box(c, -20, -8.5, 40, 17, 5.2, '#030509')
   box(c, -19.4, -8, 38.8, 16, 4.7, '#5b6164')
@@ -304,7 +303,11 @@ export class View {
     const c = this.c
     const {axis, dir, through, left, right, junction} = camera
     const signal = this.sim.signals[junction]
-    const lamp = light(signal, axis, dir)
+    const display = (left = false) => {
+      const color = light(signal,axis,dir,left)
+      return color === 'green' && dimGreen(signal) ? 'off' : color
+    }
+    const lamp = display()
     const {x, y} = this.screenPoint(camera)
     const pole = this.screenPoint(camera.pole)
     const selected = this.cameras.length === 1 && this.cameras[0] === camera
@@ -339,7 +342,7 @@ export class View {
       box(c, -4.6, -4.6, 9.2, 9.2, 4.6, colors[lamp])
     } else {
       const arrow = (offset: number, side: 'left' | 'right') => {
-        const state = side === 'left' ? light(signal, axis, dir, true) : lamp
+        const state = side === 'left' ? display(true) : lamp
         turnHead(c, offset, state, size, side)
         this.heads.push({x: x - offset*size*Math.sin(angle), y: y + offset*size*Math.cos(angle),
           camera, radius: Math.max(12, 12 * size)})

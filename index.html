@@ -153,6 +153,8 @@
           <div data-slider="avenueGreen"></div>
           <div data-slider="crossGreen"></div>
           <div data-slider="turnGreen" hidden></div>
+          <div data-slider="flashingGreen" hidden></div>
+          <small id="flash-note" hidden></small>
           <div data-slider="yellow"></div>
         </section>
         <section>
@@ -240,7 +242,7 @@
         </dl>
         <h3>When does green end early?</h3>
         <p>After the minimum, every approach with a green light must be empty and at least one vehicle must be visibly stopped at red. A vehicle counts as stopped below 0.5 m/s.</p>
-        <p class="camera-example">At Cerro Blanco, suppose green is set to 17 s. At 8 s, the last car clears the stop line and three cars are waiting at red. Yellow starts 9 s early.</p>
+        <p class="camera-example" id="guide-example"></p>
         <h3>What happens at the green limit?</h3>
         <p>At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.</p>
         <h3>Which direction goes next?</h3>

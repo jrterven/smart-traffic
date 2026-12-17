@@ -65,6 +65,7 @@
 .camera-lamps svg { width: 1.13em; height: 1.13em; stroke-width: 3.3; filter: drop-shadow(0 0 3px currentColor) }
 .camera-lamps i:empty { width: .68em; height: .68em; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor }
 .camera-lamps [data-color=green] { color: #55ffab }
+.camera-lamps [data-dim] { opacity: .16 }
 .camera-lamps [data-color=yellow] { color: #ffcb48 }
 .camera-lamps [data-color=red] { color: #ff625f }
 #camera-picker {

@@ -64,7 +64,7 @@ function timingKey(run: Result) {
   const plan = sitePlans[run.scenario as SiteId] ?? paired
   const schedule = run.settings.schedule ?? plan.map((phase,i) =>
     (i + 1) + '-' + greenTime(phase,run.settings)).join('_')
-  return JSON.stringify([schedule, run.settings.yellow])
+  return JSON.stringify([schedule, run.settings.flashingGreen ?? 0, run.settings.yellow])
 }
 
 export function planKey(run: Result) {

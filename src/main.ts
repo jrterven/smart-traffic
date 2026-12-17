@@ -94,6 +94,15 @@ function updateSlider(name: SliderKey) {
   const caption = street ? (spanish ? 'Verde en ' + street.name : street.name + ' green')
     : t(name === 'leftTurns' && site?.northEntryOnly ? 'Left turns from south Pasteur' : label)
   get('label[for=' + name + ']').textContent = caption
+  if (name === 'flashingGreen') {
+    const note = get('#flash-note')
+    get('[data-slider=flashingGreen]').hidden = !site
+    note.hidden = !site
+    note.textContent = t(!value ? 'Green goes directly to yellow.' : policy === 'fixed'
+      ? 'Included in the green time. Set to 0 to disable.'
+      : 'Flashing starts when a change is requested. Yellow follows. Set to 0 to disable.')
+    input.setAttribute('aria-describedby','flash-note')
+  }
 }
 for (const field of all('[data-slider]')) {
   const name = field.dataset.slider as SliderKey
@@ -155,6 +164,7 @@ function pickPolicy(key: Policy) {
   updateSlider('avenueGreen')
   updateSlider('crossGreen')
   updateSlider('turnGreen')
+  updateSlider('flashingGreen')
   const info = get('#custom-info')
   info.hidden = key !== 'custom'
   info.textContent = t(!userPolicy
@@ -313,6 +323,12 @@ on('#camera-help', () => {
   get('#guide-minimum').textContent = MIN_GREEN + ' s'
   get('#guide-interval').textContent = SAMPLE_TICKS / HZ + ' s'
   get('#guide-yellow').textContent = sim.settings.yellow + ' s'
+  const warning = sim.settings.flashingGreen
+  get('#guide-example').textContent = spanish
+    ? 'Si se solicita el cambio a los 8 s, ' + (warning ? 'el verde parpadea durante ' + warning + ' s y ' : '') +
+      'el amarillo empieza a los ' + (8 + warning) + ' s.'
+    : 'If a change is requested at 8 s, ' + (warning ? 'green flashes for ' + warning + ' s and ' : '') +
+      'yellow starts at ' + (8 + warning) + ' s.'
   get<HTMLDialogElement>('#camera-guide').showModal()
   get('.camera-guide-body').scrollTop = 0
 })
@@ -392,8 +408,8 @@ function resetTrial(resetEngine = true, writeURL = true) {
 }
 
 function fresh(config: Partial<Settings>, image?: HTMLImageElement) {
-  sim = new TrafficSimulation(road, config)
-  if (policy === 'wave' && sim.network.scenario.site) policy = 'fixed'
+  if (policy === 'wave' && scenarios[road].site) policy = 'fixed'
+  sim = new TrafficSimulation(road, config, controllers[policy])
   pickPolicy(policy)
   view.change(sim, image)
   cameras.change()

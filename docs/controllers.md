@@ -76,18 +76,19 @@ Legacy axis requests still work. `'avenue'` refers to the first named street and
 | `time` | Simulation seconds since the start of the trial |
 | `axis` | Current axis, or the outgoing axis during yellow and clearance |
 | `stage` | `green`, `yellow` or `clearance` |
+| `flashingRemaining` | Seconds left in the committed flashing interval, zero otherwise. Green movements retain permission throughout the interval. |
 | `elapsed` | Seconds in the current stage |
 | `avenue`, `cross` | Separate detectors for the two roads, aggregated over directions |
 | `phaseIndex`, `phases` | Zero-based index and ordered movement groups. Each has an axis, direction (0 for both), left permission, turn interval flag and optional green override in seconds |
 | `approaches` | City detectors by origin. Each includes `axis`, `dir`, compass origin `from`, movement flags `through`, `left`, `right`, main `lamp` and optional `leftLamp`. Right turns follow the main lamp. Test corridors use an empty list |
 | `served`, `waiting` | Detectors partitioned by permission in the current movement group. A red left arrow puts a left-turn vehicle in `waiting` even when its street has a green light. During transitions these refer to the outgoing group |
 | `occupied` | At least one vehicle is still traversing the controlled area |
-| `timing` | `avenueGreen`, `crossGreen`, `turnGreen` (extra turn phases) and `yellow`, in seconds |
+| `timing` | `avenueGreen`, `crossGreen`, `turnGreen` (extra turn phases), `flashingGreen` and `yellow`, in seconds |
 | `speedLimit` | Configured speed limit in km/h |
 
 Each detector reports `approaching` (vehicles within 45 m of their next stop line), `queued` (the subset moving below 0.5 m/s) and `wait` (the sum of those approaching vehicles' accumulated stop time across their trips since trial start). Vehicles already inside the junction are excluded.
 
-A change request during green takes effect after a minimum green of five seconds. The outgoing group turns yellow for the configured duration, then all approaches remain red for at least one second and until the controlled area clears. Requests during this transition cannot interrupt it. A vehicle that is too close to stop at the onset of yellow can proceed if downstream space is available. A controller can hold a green indefinitely. Implement a maximum wait or service rule in your policy if you need one.
+A change request during green takes effect after a minimum green of five seconds. At Querétaro sites, a controller request starts a flashing warning before yellow. The built-in fixed plan schedules the warning inside its green duration. Configure `flashingGreen` in settings or the URL with an integer from 0 to 5 seconds (default 2 in Querétaro, always 0 in test corridors). Use 0 for pre-flashing trials. The outgoing group turns yellow for the configured duration, then all approaches remain red for at least one second and until the controlled area clears. Requests during this transition cannot interrupt it. A vehicle that is too close to stop at the onset of yellow can proceed if downstream space is available. A controller can hold a green indefinitely. Implement a maximum wait or service rule in your policy if you need one.
 
 ## Run without a browser
 
@@ -145,7 +146,7 @@ Browser comparisons run the bundled controllers in a dedicated Web Worker. A con
 
 The [comparison engine](../src/sim/backtest.ts) runs each applicable policy to the same 50 ms tick. The browser accepts seeds from 0 to 2,147,483,647 and timed tests of 0.05 to 86,400 seconds. Select ∞ for manual stopping. Pause and playback speed leave simulated time unchanged between ticks. A manual stop preserves the exact duration for comparison.
 
-Results groups runs by location, model, seed, traffic and vehicle settings, elapsed time, offered volume and an arrival checksum. The checksum is a diagnostic over candidate tick, lane and vehicle attributes, including warmup. The table shows one row per distinct controller name and timing configuration. By default, Δ subtracts the unique count for fixed timing with the same phase order, green settings and yellow duration. A missing match shows **N/A**. **Reference for Δ** lets you choose one run as the baseline for the entire table. Changing that selection only affects the displayed differences. Green wave is available only on test corridors. **Wait priority** switches when opposing detector wait exceeds current detector wait by ten vehicle-seconds, or after 35 seconds with opposing demand. The common minimum-green and clearance rules still apply.
+Results groups runs by location, model, seed, traffic and vehicle settings, elapsed time, offered volume and an arrival checksum. The checksum is a diagnostic over candidate tick, lane and vehicle attributes, including warmup. The table shows one row per distinct controller name and timing configuration. By default, Δ subtracts the unique count for fixed timing with the same phase order, green settings, flashing interval and yellow duration. A missing match shows **N/A**. **Reference for Δ** lets you choose one run as the baseline for the entire table. Changing that selection only affects the displayed differences. Green wave is available only on test corridors. **Wait priority** switches when opposing detector wait exceeds current detector wait by ten vehicle-seconds, or after 35 seconds with opposing demand. The common minimum-green and clearance rules still apply.
 
 ## Reading results
 
@@ -168,4 +169,4 @@ Results groups runs by location, model, seed, traffic and vehicle settings, elap
 
 Vehicles already beyond a stop line at time zero can finish their trips during the trial. Vehicles entering near the end may remain in the network. This explains why completed trips and vehicles passed can differ. Compare counts per road, stopped time and blocked arrivals across several seeds.
 
-The CSV records `phase_schedule` (when set, overrides the street green settings), `turn_green_s`, `left_turn_pct` and movement counts such as `avenue_from_sw_left`. Time series add the one-based phase, stage and city approach lamps. Earlier summaries without direction-level measurements are marked as previous versions and kept separate from comparisons with this model.
+The CSV records `flashing_green_s`, `phase_schedule` (when set, overrides the street green settings), `turn_green_s`, `left_turn_pct` and movement counts such as `avenue_from_sw_left`. Time series add the one-based phase, stage, `j1_flashing_remaining_s` for the first junction and city approach lamps. Earlier summaries without direction-level measurements are marked as previous versions and kept separate from comparisons with this model.
