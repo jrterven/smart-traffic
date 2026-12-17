@@ -5,8 +5,6 @@ const messages: Record<string, string> = {
   '3D fleet': 'Flota 3D',
   'Inspired by Querétaro’s blue buses. All simulated bus trips use this design.':
     'Modelo inspirado en las unidades azules de Querétaro. Todos los autobuses de la simulación usan este diseño.',
-  'Click a vehicle on the map to inspect it in 3D. Open 3D fleet to browse models, rotate them and try paint colors.':
-    'Toca un vehículo en el mapa para verlo en 3D. Abre Flota 3D para explorar los modelos, girarlos y probar colores.',
   'Previous vehicle': 'Vehículo anterior',
   'Next vehicle': 'Vehículo siguiente',
   'Drag to rotate or use the arrow keys': 'Arrastra o usa las flechas para girar',
@@ -30,8 +28,6 @@ const messages: Record<string, string> = {
   'Expand cameras': 'Ampliar cámaras',
   'Show map and cameras': 'Ver mapa y cámaras',
   'Close cameras': 'Cerrar cámaras',
-  'Click a signal or press V to see traffic from its camera. Use the grid to watch all approaches together. The map and cameras share the same simulation clock.':
-    'Toca un semáforo o presiona V para ver el tráfico desde su cámara. Usa el mosaico para ver todos los accesos a la vez. El mapa y las cámaras comparten el reloj de la simulación.',
   'Finished': 'Finalizado',
   'Start': 'Inicio',
   'Stop': 'Detener',
@@ -60,10 +56,6 @@ const messages: Record<string, string> = {
   'Queue example': 'Ejemplo por filas',
   'Side streets': 'Transversales',
   'These settings apply to the entire run, including its initial traffic.': 'Estos ajustes se aplican a toda la prueba, incluido el tráfico inicial.',
-  'Choose a traffic model, seed, duration in seconds and controller. Select ∞ to stop manually. Start runs the simulation. Stop saves the elapsed window, even while paused.':
-    'Elige el modelo de tráfico, la semilla, la duración en segundos y el algoritmo. Usa ∞ para terminar manualmente. Pulsa Inicio para arrancar y Detener para guardar el intervalo transcurrido, incluso en pausa.',
-  'Compare tests all controllers on the same demand. Results lets you revisit saved runs, reuse settings or export a CSV. Timings and arrivals are synthetic.':
-    'Comparar prueba todos los algoritmos con la misma demanda. En Resultados puedes consultar pruebas anteriores, reutilizar ajustes o exportar un CSV. Los tiempos y las llegadas son simulados.',
   'Results and history': 'Resultados e historial',
   'Results': 'Resultados',
   'Compare controllers': 'Comparar algoritmos',
@@ -84,7 +76,13 @@ const messages: Record<string, string> = {
   'Controller comparison': 'Comparación de algoritmos',
   'Controller': 'Algoritmo',
   'Same demand': 'Misma demanda',
-  'Change in unique vehicles vs.': 'Δ de vehículos únicos respecto a',
+  'Δ in unique vehicles': 'Δ de vehículos únicos',
+  'Reference for Δ': 'Referencia para Δ',
+  'Fixed time for each matching plan': 'Tiempos fijos de cada plan',
+  'N/A': 'N/D',
+  'N/A means there is no fixed run for that plan.': 'N/D indica que falta la prueba de tiempos fijos para ese plan.',
+  'Maximum green with demand on red': 'Verde máximo con demanda en rojo',
+  'Green limits / yellow': 'Límites de verde / amarillo',
   'Vehicles by road': 'Vehículos por vialidad',
   'Unique': 'Únicos',
   'Blocked': 'Bloqueados',
@@ -100,7 +98,7 @@ const messages: Record<string, string> = {
   'Browser storage is unavailable. Results will be lost on reload.': 'El almacenamiento local no está disponible. Al recargar se perderán los resultados.',
   'Custom controller unavailable. Loaded traffic with fixed time.': 'Falta el algoritmo personalizado. Se cargó el tráfico con tiempos fijos.',
   'Controller error. Run discarded and fixed time restored.': 'Error del algoritmo. Se descartó la prueba y se restauraron los tiempos fijos.',
-  'Comparison stopped. Check the custom controller.': 'Se interrumpió la comparación. Revisa el algoritmo personalizado.',
+  'Comparison stopped. No partial results were saved.': 'Se interrumpió la comparación. Se descartaron los resultados parciales.',
   'Test corridors': 'Corredores de prueba',
   'Simulating': 'Simulando',
   'Paused': 'En pausa',
@@ -195,7 +193,7 @@ const messages: Record<string, string> = {
     'Plan estimado · Se alternan las dos vialidades. Falta confirmar la secuencia de este cruce.',
   'Green': 'Verde',
   'Green time per phase.': 'Se muestra el tiempo de verde por fase.',
-  'Maximum green time per phase.': 'Se muestra el tiempo máximo de verde por fase.',
+  'Green limits apply when another movement needs service.': 'El verde máximo solo se aplica si hay demanda en rojo.',
   'Adaptive': 'Variable',
   'All red until clear': 'Todo en rojo hasta liberar el cruce',
   'Previous simulation version': 'Versión anterior del simulador',
@@ -203,6 +201,31 @@ const messages: Record<string, string> = {
   'Preset green times for each street': 'Cada calle tiene un tiempo de verde fijo',
   'Green wave': 'Onda verde',
   'Offset signals for eastbound traffic': 'Coordina los semáforos hacia el este',
+  'Camera counts': 'Por cámaras',
+  'End an empty green when another approach has a stopped vehicle': 'Cambia si el verde está vacío y hay vehículos detenidos en rojo',
+  'Help': 'Ayuda',
+  'Help with camera counts': 'Ayuda del algoritmo por cámaras',
+  'Shortens green when the road is empty and traffic is waiting at red. Works with the cameras closed.':
+    'Acorta el verde si el acceso está vacío y hay vehículos esperando en rojo. Funciona con las cámaras cerradas.',
+  'How camera counts control green': 'Cómo funciona el control por cámaras',
+  'Each simulated camera counts visible vehicles approaching or waiting at its stop line. It ignores crossing and departing traffic. Turn on Detections to see the counts. The algorithm also works with the feeds closed.':
+    'Cada cámara cuenta los vehículos visibles que se acercan o esperan en su acceso. Excluye a quienes cruzan de lado o se alejan. Activa Detecciones para ver los conteos. El algoritmo funciona con las cámaras cerradas.',
+  'Minimum green': 'Verde mínimo',
+  'Check interval': 'Revisión cada',
+  'When does green end early?': '¿Cuándo se acorta el verde?',
+  'After the minimum, every approach with a green light must be empty and at least one vehicle must be visibly stopped at red. A vehicle counts as stopped below 0.5 m/s.':
+    'Tras el verde mínimo, cambia a amarillo si todos los accesos en verde están vacíos y se ve al menos un vehículo detenido en rojo. Cuenta como detenido si avanza a menos de 0.5 m/s.',
+  'At Cerro Blanco, suppose green is set to 17 s. At 8 s, the last car clears the stop line and three cars are waiting at red. Yellow starts 9 s early.':
+    'Ejemplo en Cerro Blanco con 17 s de verde. A los 8 s pasa el último auto y hay tres detenidos en rojo. El amarillo empieza 9 s antes.',
+  'What happens at the green limit?': '¿Qué pasa al llegar al límite de verde?',
+  'At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.':
+    'Un vehículo visible en rojo activa el cambio aunque siga en movimiento y aún haya tráfico en verde. Si nadie más necesita pasar, se mantiene el verde. Si el acceso tiene verde y la flecha izquierda está en rojo, solo cuentan los vehículos detenidos en carriles que permiten esa vuelta. La cámara no sabe quién va a girar.',
+  'Which direction goes next?': '¿Qué sentido sigue?',
+  'After yellow, all lights stay red for at least one second and until the junction is clear. The next phase follows the configured order, including protected turns. Even an empty phase gets its minimum green.':
+    'Tras el amarillo, todos los semáforos quedan en rojo al menos un segundo y hasta que se despeje el cruce. Se respetan el orden de las fases y las vueltas protegidas. Incluso una fase vacía recibe su verde mínimo.',
+  'Compare with fixed time': 'Comparar con tiempos fijos',
+  'Choose a seed, traffic density and duration, then select Compare. Both controllers receive the same arrivals. Check vehicles per road, blocked arrivals and total stopped time.':
+    'Elige semilla, densidad y duración. Pulsa Comparar para repetir las mismas llegadas. Revisa los vehículos por vialidad, las entradas bloqueadas y el tiempo total de detención.',
   'Vehicle actuated': 'Por demanda',
   'Switch based on approaching vehicles': 'Ajusta las fases según los vehículos que se acercan',
   'Custom controller': 'Control personalizado',
@@ -229,11 +252,16 @@ const messages: Record<string, string> = {
   'Following time': 'Tiempo de separación',
   'Side street demand relative to avenue': 'Demanda transversal respecto a la avenida',
   'Done': 'Listo',
+  'Start interactive tour': 'Iniciar recorrido interactivo',
+  'Help topics': 'Temas de ayuda',
+  'Keyboard shortcuts': 'Atajos de teclado',
+  'Exit tour': 'Salir del recorrido',
+  'Previous': 'Anterior',
+  'Next': 'Siguiente',
+  'Finish tour': 'Finalizar',
+  'The simulation clock pauses while you read. Closing help restores playback.':
+    'El reloj de la simulación se pausa mientras lees. Al cerrar la ayuda, vuelve a su estado anterior.',
   'Using Smart Traffic': 'Cómo usar Smart Traffic',
-  'Choose a Querétaro intersection or a test corridor in the top bar. Select a junction to inspect signals and queues. Drag to pan and scroll or pinch to zoom.':
-    'Elige un cruce de Querétaro o un corredor de prueba en la barra superior. Selecciona el cruce para ver sus fases y filas. Arrastra para moverte y usa la rueda o dos dedos para acercarte.',
-  'Open Aerial photo to see the source image and a Google Maps link. All traffic and signal plans are simulated.':
-    'Abre Foto aérea para ver la imagen original y el enlace a Google Maps. El tránsito y los tiempos de los semáforos son simulados.',
   'Play or pause': 'Reanudar o pausar',
   'Space': 'Espacio',
   'Restart scenario': 'Reiniciar escenario',

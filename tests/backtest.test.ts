@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advanceTrial, compare, comparableRuns, controllers, durationTicks, result, sameDemand } from '../src/sim/backtest.ts'
+import { advanceTrial, compare, comparableRuns, comparisonRows, planKey, controllers, durationTicks, result, sameDemand } from '../src/sim/backtest.ts'
 import { arrivalGap, demandMultiplier, trafficModels } from '../src/sim/demand.ts'
 import { comparisonCSV, csvRow } from '../src/sim/export.ts'
 import { HZ } from '../src/sim/signals.ts'
@@ -99,16 +99,16 @@ test('manual stop at a fractional time matches the replay and CSV export', () =>
   const results = batch('central', manual.metrics.time)
   assert.deepEqual(manual.metrics, results[0].metrics)
   assert.equal(manual.metrics.time, 36.15)
-  assert.equal(results.length, 5)
-  assert.equal(comparableRuns(manual, [...results, ...batch('central', 36)]).length, 5)
+  assert.deepEqual(results.map(r => r.policy), ['fixed','camera','actuated','wait','wave','custom'])
+  assert.equal(comparableRuns(manual, [...results, ...batch('central', 36)]).length, 6)
   assert.equal(comparableRuns(manual, batch('market', 36.15)).length, 1)
   const csv = comparisonCSV(results).split('\r\n')
-  assert.equal(csv.length, 6)
+  assert.equal(csv.length, 7)
   assert.ok(csv[0].includes('road5_vehicles'))
   assert.ok(csv[0].includes('j4_avenue'))
   assert.ok(csv.every(row => row.split(',').length === csv[0].split(',').length))
   assert.ok(csvRow(manual, sim.observe()).header.includes('j4_queue'))
-  assert.equal(batch('zaragoza-pasteur', 5).length, 4)
+  assert.deepEqual(batch('zaragoza-pasteur', 5).map(r => r.policy), ['fixed','camera','actuated','wait','custom'])
   for (const invalid of [0, -1, NaN, 0.013, Infinity]) assert.throws(() => durationTicks(invalid))
 })
 
@@ -133,4 +133,57 @@ test('replay links preserve traffic, policy and manually stopped times', async (
   assert.equal(url.searchParams.get('lang'), 'es')
   const bad = readPreset(new URLSearchParams('model=other&seed=-1&density=101&seconds=NaN&controller=wave'), 'constituyentes-pasteur')
   assert.deepEqual(bad, {settings: defaults, policy: 'fixed', seconds: 300})
+})
+
+test('fixed baselines stay paired after another timing plan is saved or selected', () => {
+  function trial(seconds: number) {
+    const job = compare('cerro-blanco-fray-luis',
+      {...defaults, speedLimit:40, seed:42, density:20, avenueGreen:seconds, crossGreen:seconds},
+      50,undefined,['fixed','camera'])
+    let step = job.next()
+    while (!step.done) step = job.next()
+    return step.value
+  }
+  const [fixed17,camera17] = trial(17)
+  const [fixed8,camera8] = trial(8)
+  const history = [fixed8,camera8,fixed17,camera17]
+  const rows = comparableRuns(camera17,history)
+  assert.deepEqual(rows,[fixed17,camera17,fixed8,camera8])
+  assert.deepEqual(rows.map(r=>r.metrics.passed),[18,22,25,25])
+  assert.deepEqual(comparisonRows(rows).map(r=>r.delta),[0,4,0,0])
+  assert.equal(comparisonRows(rows,planKey(fixed8))[1].delta,-3)
+  assert.equal(comparisonRows([camera17,fixed8])[0].delta,undefined)
+  for (const overrides of [{yellow:4},{schedule:'2-17_1-17_3-17_4-17'}]) {
+    const other = {...fixed17,settings:{...fixed17.settings,...overrides}}
+    assert.equal(comparisonRows([camera17,other])[0].baseline,undefined)
+  }
+})
+
+test('saving unchanged phases keeps the fixed reference and deduplicates matching runs', () => {
+  const site = 'cerro-blanco-fray-luis'
+  const settings = {density:20,seed:42}
+  function trial(policy: 'fixed' | 'camera', schedule?: string) {
+    const sim = new TrafficSimulation(site,{...settings,schedule},controllers[policy])
+    advanceTrial(sim,50 * HZ,50 * HZ)
+    return result(sim,policy)
+  }
+  const saved = trial('fixed','1-17_2-17_3-17_4-17')
+  const fixed = trial('fixed')
+  const camera = trial('camera')
+  assert.deepEqual(saved.metrics,fixed.metrics)
+  assert.ok(sameDemand(saved,camera))
+  const rows = comparableRuns(camera,[saved,fixed])
+  assert.deepEqual(rows,[saved,camera])
+  assert.equal(comparisonRows(rows)[1].delta,4)
+  assert.equal(comparisonRows([camera,saved],planKey(fixed))[0].baseline,saved)
+  assert.notEqual(planKey(saved),planKey(trial('fixed','1-17_2-17_3-18_4-17')))
+})
+
+test('timing keys use the active green duration of each protected turn', () => {
+  const fixed = result(new TrafficSimulation('constituyentes-pasteur',{
+    avenueGreen:30, crossGreen:20, turnGreen:9,
+  }),'fixed')
+  const saved = {...fixed,settings:{...fixed.settings,turnGreen:16,schedule:'1-30_2-9_3-9_4-20'}}
+  assert.equal(planKey(saved),planKey(fixed))
+  assert.notEqual(planKey(saved),planKey({...fixed,settings:{...fixed.settings,turnGreen:10}}))
 })

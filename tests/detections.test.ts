@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cameraDetections, detectVehicles } from '../src/render/detections.ts'
+import { cameraDetections, detectVehicles, hasDetection } from '../src/render/detections.ts'
 import { camerasAt, cameraTraffic, H, project, W } from '../src/render/cameras.ts'
 import { models, TrafficSimulation, type Kind, type Vehicle } from '../src/sim/simulation.ts'
 import { type Lane, type ScenarioId, scenarios } from '../src/sim/network.ts'
@@ -66,9 +66,12 @@ test('foreground traffic can hide an arriving car without being detected itself'
   // Put the bus on the same sight line, between the stop bar and the target.
   bus.x = cam.x + (target.x-cam.x)*0.78
   bus.y = cam.y + (target.y-cam.y)*0.78
+  assert.equal(hasDetection(cam,[target,bus],false),false)
+  assert.equal(hasDetection(cam,[bus,target],false),false)
   assert.deepEqual(read([target,bus]),[])
   assert.deepEqual(read([bus,target]),[])
   bus.y += 16
+  assert.equal(hasDetection(cam,[bus,target],false),true)
   assert.deepEqual(read([bus,target]),[1])
   target.y += 200
   assert.deepEqual(read([target]),[])
@@ -147,4 +150,17 @@ test('corridor handoff waits for the interpolated rear to clear the previous exi
   assert.deepEqual(ids(0),before)
   assert.ok(!ids(clearance-0.001).includes(v.id))
   assert.ok(ids(clearance+0.001).includes(v.id))
+})
+
+test('visibility queries agree with full boxes and speed filters at every junction', () => {
+  for (const id of Object.keys(scenarios) as ScenarioId[]) {
+    const sim = new TrafficSimulation(id)
+    const poses = cameraTraffic(sim,1)
+    for (const j of sim.network.junctions) for (const cam of camerasAt(sim.network,j.id)) {
+      const detected = detectVehicles(cam,poses,1,true)
+      assert.equal(hasDetection(cam,poses,true),detected.length > 0,id)
+      assert.equal(hasDetection(cam,poses,true,(_,speed) => speed < 0.5),
+        detected.some(d => d.speed < 0.5),id)
+    }
+  }
 })

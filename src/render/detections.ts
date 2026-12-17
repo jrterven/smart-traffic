@@ -18,6 +18,25 @@ function approaching(cam: Camera, v: Vehicle, fraction: number) {
 }
 
 const w = W / 2, h = H / 2
+const minimumSamples = 4
+
+// Signal control only needs to know whether one qualifying vehicle is
+// visible. Keep every occluder in the depth pass, but skip box construction
+// and stop scanning as soon as one vehicle meets the overlay threshold.
+export function hasDetection(cam: Camera, traffic: FleetPose[], blink: boolean,
+    qualifies?: (laneId: number, speed: number) => boolean) {
+  const visible = traffic.filter(p => cameraDepth(cam,p) !== undefined)
+  const eligible = visible.map(({vehicle: v}) =>
+    approaching(cam,v,1) && (!qualifies || qualifies(v.lane.id,v.speed)))
+  if (!eligible.some(Boolean)) return false
+  const owners = rasterizeOwners(visible.map(p => cameraInstance(p,1,blink)), cam)
+  const samples = new Uint8Array(visible.length)
+  for (let i = 0; i < owners.length; i++) {
+    const index = owners[i] - 1
+    if (index >= 0 && eligible[index] && ++samples[index] >= minimumSamples) return true
+  }
+  return false
+}
 
 export function detectVehicles(cam: Camera, traffic: FleetPose[], fraction: number, blink = false) {
   const visible = traffic.filter(p => cameraDepth(cam,p) !== undefined)
@@ -46,7 +65,7 @@ export function detectVisible(cam: Camera, visible: FleetPose[], fraction: numbe
   }
   return candidates.flatMap((vehicle, i) => {
     const {left,top,right,bottom,samples} = bounds[i]
-    if (samples < 4) return []
+    if (samples < minimumSamples) return []
     return [{vehicleId:vehicle.id, kind:vehicle.kind, laneId:vehicle.lane.id, speed:vehicle.speed,
       box:{x:left*2, y:top*2, width:(right-left+1)*2, height:(bottom-top+1)*2}}]
   })

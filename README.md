@@ -14,7 +14,7 @@ Open the location menu beside **Smart Traffic**. Choose a crossing, click its ce
 
 Try [Cerro Blanco × Fray Luis de León](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis) for one approach at a time with turn arrows. Select **Phases → Edit order and times** to test a measured sequence. The simulator retains the traffic and active movement from a common 48-second warmup, so the clock can start mid-cycle. Click the phase indicator to see queues and permissions by origin. **Results** breaks down movements into left, through and right.
 
-Each crossing runs independently. Compare **Fixed time**, **Vehicle actuated**, **Wait priority** and a **Custom controller**. The [site catalog and signal plans](docs/queretaro.md#signal-plans) separate local observations, historical references and estimates. All timings and traffic are experimental. The current municipal programs still need verification.
+Each crossing runs independently. Compare **Fixed time**, **Camera counts**, **Vehicle actuated**, **Wait priority** and a **Custom controller**. The [site catalog and signal plans](docs/queretaro.md#signal-plans) separate local observations, historical references and estimates. All timings and traffic are experimental. The current municipal programs still need verification.
 
 ## Signal cameras
 
@@ -68,6 +68,19 @@ WebGL 2 renders wheel motion, steering, reflections, shadows and lights. If WebG
 
 The example passes 326 unique vehicles with both fixed timing and vehicle actuation, including 227 on Constituyentes and 99 on Luis Pasteur. Wait priority passes 311 and blocks 46 attempted arrivals, five fewer blocked than fixed timing. These are simulation results from one seed. Check each street, delay and blocked demand across multiple seeds before drawing conclusions. The background uses the same credited imagery as the main preview.
 
+### Compare camera counts with fixed time
+
+Open the [Centro Sur trial](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&controller=camera&model=urban&seed=42&density=20&seconds=300) and press **Compare**. The first two rows use the same arrival stream and signal plan. Each Δ compares against fixed timing for that plan. Choose a specific run under **Reference for Δ** to compare across plans. Select either row to inspect the approaches or replay it. To watch the decisions, choose **Camera counts** under **Signal control**, turn on **Detections** and press **Start**. The controller also works with the feeds closed. Click **Help** beside **Camera counts** for the decision rules, current yellow duration and a worked example. Opening the guide leaves playback unchanged.
+
+After five seconds of green, the controller checks every half second. If all green approaches are empty and a red approach has a visible stopped vehicle, it requests the next phase. The green limits apply when there is competing demand. With no one else waiting or approaching on red, green can continue past the configured time. The signal keeps its usual order, yellow and clearance intervals. See the [decision rules](docs/controllers.md#camera-count-controller).
+
+Run the same five-minute experiment from the terminal with `node examples/compare.ts cerro-blanco-fray-luis --seed 42 --density 20 --seconds 300`. Seed 42 with the urban model gives the following simulated counts.
+
+| Demand | Fixed time | Camera counts | Difference |
+| --- | ---: | ---: | ---: |
+| 20% | 133 | 140 | +7 |
+| 60% | 188 | 188 | 0 |
+
 See [traffic models, counting rules and CSV fields](docs/controllers.md#traffic-models) for the experimental protocol.
 
 ## Test corridors
@@ -85,11 +98,17 @@ Every test corridor has four independently controlled junctions. Traffic keeps r
 
 **Traffic model** selects mixed urban, uniform, Poisson, platoons, rush hour or event traffic. **Traffic density** controls the base arrival rate. **Vehicle settings** adjusts the speed limit, bus and truck share, turn probabilities, speed variation, following time and side street demand. Experiment inputs lock from Start through Stop, including pauses.
 
-**Signal control** starts with fixed green times for the avenue and the cross streets. Green wave offsets the phases for eastbound movement. Vehicle actuated reacts to vehicles within 45 m of the next stop line. Wait priority considers accumulated waiting time. Custom controller runs the editable [queue-based example](src/sim/custom.ts) or your registered function.
+**Signal control** starts with fixed green times for the avenue and the cross streets. Green wave offsets the phases for eastbound movement. Camera counts uses visible arrivals and stopped queues. Vehicle actuated reacts to vehicles within 45 m of the next stop line. Wait priority considers accumulated waiting time. Custom controller runs the editable [queue-based example](src/sim/custom.ts) or your registered function.
 
 **Time of day** changes the lighting. Day, dusk and night use the same underlying traffic model.
 
 ![Night view showing headlights and streetlights](docs/night.webp)
+
+## Help and interactive tour
+
+Open **Help** in the header or press **?**. Expand a topic to read the instructions. **Show me** highlights that control on the simulator. [Start the guided tour in English](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&tour=1) or [open the Spanish tour](https://jrterven.github.io/smart-traffic/?lang=es&site=cerro-blanco-fray-luis&tour=1).
+
+Use **Previous**, **Next** or the arrow keys to move between steps. **Help topics** returns to the guide. Finish the tour or press **Esc** to leave. The clock pauses while you read and resumes only if the trial was running. The walkthrough preserves your seed, camera selection and control settings. Test corridors skip the city phase editor.
 
 ## Controls
 
@@ -130,8 +149,8 @@ Open the local URL printed by Vite. All fonts, imagery and code ship with the ap
 | `npm run check` | Check TypeScript |
 | `npm run build` | Type-check and build the static site into `dist/` |
 | `npm run preview` | Preview the production build locally |
-| `node examples/compare.ts` | Compare five controllers on Central Avenue without the browser |
-| `node examples/compare.ts queretaro` | Compare four controllers at all ten city sites |
+| `node examples/compare.ts` | Compare six controllers on Central Avenue without the browser |
+| `node examples/compare.ts queretaro` | Compare five controllers at all ten city sites |
 | `node examples/compare.ts constituyentes-pasteur --model poisson --seed 42 --seconds 300 --density 35 --csv` | Reproduce the example above and print a comparison CSV |
 
 ### Visual tests

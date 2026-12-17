@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/src/style.css">
     <link rel="stylesheet" href="/src/cameras.css">
     <link rel="stylesheet" href="/src/fleet.css">
+    <link rel="stylesheet" href="/src/help.css">
     <title>Smart Traffic — Intersection Simulator</title>
   </head>
   <body>
@@ -31,7 +32,7 @@
         <a aria-label="GitHub repository" title="GitHub repository" class="icon-button desktop" href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .6A11.7 11.7 0 0 0 8.3 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.2-3.2 0 0 1-.4 3.2 1.2a11.3 11.3 0 0 1 5.9 0C17 4.8 18 5.2 18 5.2c.7 1.7.3 2.9.2 3.2.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>
         </a>
-        <button class="icon-button desktop" aria-label="Simulator help" title="Simulator help (?)" id="help"><i data-icon="CircleQuestionMark"></i></button>
+        <button aria-label="Simulator help" title="Simulator help (?)" id="help" aria-haspopup="dialog" aria-controls="guide"><i data-icon="CircleQuestionMark"></i><span>Help</span></button>
         <button class="icon-button" aria-label="Toggle controls" title="Toggle controls (C)" id="toggle"><i data-icon="PanelRight"></i></button>
       </nav>
     </header>
@@ -141,11 +142,14 @@
         </section>
         <section class="experiment">
           <h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01" stroke-width="3"/><path d="m3 5 2 2M3 10l2 2M3 15l2 2M21 5l-2 2m2 3-2 2m2 3-2 2"/></svg>Signal control<button id="signal-plan" hidden>Phases<i data-icon="ChevronRight"></i></button></h3>
-          <div class="menu-anchor">
+          <div class="menu-anchor policy-selector">
             <button class="field" id="algorithm" data-menu="policies" aria-expanded="false"><i data-icon="Timer"></i><span>Fixed time</span><i data-icon="ChevronDown"></i></button>
+            <button id="camera-help" hidden aria-haspopup="dialog" aria-controls="camera-guide" aria-label="Help with camera counts"><i data-icon="CircleQuestionMark"></i>Help</button>
             <div class="popover" id="policies" hidden></div>
           </div>
           <div id="custom-info" hidden></div>
+          <div id="camera-info" hidden>Shortens green when the road is empty and traffic is waiting at red. Works with the cameras closed.</div>
+          <strong id="green-limit" hidden>Maximum green with demand on red</strong>
           <div data-slider="avenueGreen"></div>
           <div data-slider="crossGreen"></div>
           <div data-slider="turnGreen" hidden></div>
@@ -222,22 +226,80 @@
       <div data-slider="sideDemand"></div>
       <div class="dialog-buttons"><button class="action primary" id="apply">Done</button></div>
     </dialog>
-    <dialog id="guide">
-      <div class="dialog-title"><h2>Using Smart Traffic</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
-      <p>Choose a Querétaro intersection or a test corridor in the top bar. Select a junction to inspect signals and queues. Drag to pan and scroll or pinch to zoom.</p>
-      <p>Click a signal or press V to see traffic from its camera. Use the grid to watch all approaches together. The map and cameras share the same simulation clock.</p>
-      <p>Turn on Detections to outline and count visible vehicles approaching or waiting at each signal. Crossing and departing traffic is excluded.</p>
-      <p>Click a vehicle on the map to inspect it in 3D. Open 3D fleet to browse models, rotate them and try paint colors.</p>
-      <p>Open Aerial photo to see the source image and a Google Maps link. All traffic and signal plans are simulated.</p>
-      <p>Choose a traffic model, seed, duration in seconds and controller. Select ∞ to stop manually. Start runs the simulation. Stop saves the elapsed window, even while paused.</p>
-      <p>Compare tests all controllers on the same demand. Results lets you revisit saved runs, reuse settings or export a CSV. Timings and arrivals are synthetic.</p>
-      <div class="shortcuts">
-        <div>Play or pause <kbd>Space</kbd></div><div>Step one second <kbd>.</kbd></div>
-        <div>Restart scenario <kbd>R</kbd></div><div>Inspect junction <kbd>1 – 4</kbd></div>
-        <div>Recenter <kbd>0</kbd></div><div>Expand map <kbd>F</kbd></div>
-        <div>Toggle controls <kbd>C</kbd></div><div>Close <kbd>Esc</kbd></div>
+    <dialog id="camera-guide" aria-labelledby="camera-guide-title">
+      <div class="dialog-title">
+        <h2 id="camera-guide-title"><i data-icon="Cctv"></i>How camera counts control green</h2>
+        <button class="icon-button" aria-label="Close" autofocus><i data-icon="X"></i></button>
       </div>
-      <a href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">View the project on GitHub <i data-icon="ArrowUpRight"></i></a>
+      <div class="camera-guide-body">
+        <p>Each simulated camera counts visible vehicles approaching or waiting at its stop line. It ignores crossing and departing traffic. Turn on Detections to see the counts. The algorithm also works with the feeds closed.</p>
+        <dl>
+          <div><dt>Minimum green</dt><dd id="guide-minimum"></dd></div>
+          <div><dt>Check interval</dt><dd id="guide-interval"></dd></div>
+          <div><dt>Yellow light</dt><dd id="guide-yellow"></dd></div>
+        </dl>
+        <h3>When does green end early?</h3>
+        <p>After the minimum, every approach with a green light must be empty and at least one vehicle must be visibly stopped at red. A vehicle counts as stopped below 0.5 m/s.</p>
+        <p class="camera-example">At Cerro Blanco, suppose green is set to 17 s. At 8 s, the last car clears the stop line and three cars are waiting at red. Yellow starts 9 s early.</p>
+        <h3>What happens at the green limit?</h3>
+        <p>At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.</p>
+        <h3>Which direction goes next?</h3>
+        <p>After yellow, all lights stay red for at least one second and until the junction is clear. The next phase follows the configured order, including protected turns. Even an empty phase gets its minimum green.</p>
+        <h3><i data-icon="ChartColumn"></i>Compare with fixed time</h3>
+        <p>Choose a seed, traffic density and duration, then select Compare. Both controllers receive the same arrivals. Check vehicles per road, blocked arrivals and total stopped time.</p>
+      </div>
+    </dialog>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <div class="dialog-title">
+        <h2 id="guide-title"><i data-icon="BookOpen"></i>Using Smart Traffic</h2>
+        <button class="icon-button" aria-label="Close" autofocus><i data-icon="X"></i></button>
+      </div>
+      <div class="guide-content">
+        <button id="tour-start" aria-haspopup="dialog" aria-controls="tour">
+          <i data-icon="Route"></i>
+          <span><strong>Start interactive tour</strong><small id="tour-intro"></small></span>
+          <i data-icon="ChevronRight"></i>
+        </button>
+        <p id="guide-note">The simulation clock pauses while you read. Closing help restores playback.</p>
+        <h3>Help topics</h3>
+        <div id="guide-topics"></div>
+        <details class="guide-section">
+          <summary><i data-icon="Keyboard"></i>Keyboard shortcuts<i data-icon="ChevronDown"></i></summary>
+          <div class="shortcuts">
+            <div>Play or pause <kbd>Space</kbd></div><div>Step one second <kbd>.</kbd></div>
+            <div>Restart scenario <kbd>R</kbd></div><div>Inspect junction <kbd>1 – 4</kbd></div>
+            <div>Recenter <kbd>0</kbd></div><div>Expand map <kbd>F</kbd></div>
+            <div>Toggle controls <kbd>C</kbd></div><div>Signal cameras <kbd>V</kbd></div>
+            <div>Zoom in <kbd>+</kbd></div><div>Zoom out <kbd>−</kbd></div>
+            <div>Simulator help <kbd>?</kbd></div><div>Close <kbd>Esc</kbd></div>
+          </div>
+        </details>
+        <div class="guide-links">
+          <a href="https://github.com/jrterven/smart-traffic/blob/main/docs/controllers.md" target="_blank" rel="noopener">Controller API<i data-icon="ArrowUpRight"></i></a>
+          <a href="https://github.com/jrterven/smart-traffic" target="_blank" rel="noopener">GitHub<i data-icon="ArrowUpRight"></i></a>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-labelledby="tour-title" aria-describedby="tour-description">
+      <div id="spotlight" aria-hidden="true"></div>
+      <div id="tour-card">
+        <div class="tour-body">
+          <div class="tour-heading">
+            <button id="tour-index"><i data-icon="BookOpen"></i>Help topics</button>
+            <button id="tour-exit" class="icon-button" aria-label="Exit tour" title="Exit tour"><i data-icon="X"></i></button>
+          </div>
+          <div id="tour-track" aria-hidden="true"><div></div></div>
+          <div aria-live="polite" aria-atomic="true">
+            <span id="tour-progress"></span>
+            <h2 id="tour-title"></h2>
+            <p id="tour-description"></p>
+          </div>
+          <div class="dialog-buttons">
+            <button class="action" id="tour-back"><i data-icon="ChevronLeft"></i>Previous</button>
+            <button class="action primary" id="tour-next" autofocus><span>Next</span><i data-icon="ChevronRight"></i></button>
+          </div>
+        </div>
+      </div>
     </dialog>
     <dialog id="analytics">
       <div class="dialog-title"><h2>Results</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>
@@ -249,6 +311,10 @@
         <div id="headline"></div>
         <section id="comparison" hidden>
           <h3>Controller comparison</h3>
+          <div class="baseline-control">
+            <label for="delta-reference">Reference for Δ</label>
+            <select id="delta-reference"></select>
+          </div>
           <p id="baseline"></p>
           <div class="scroll-table"><table id="ranking"></table></div>
         </section>

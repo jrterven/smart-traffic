@@ -1,12 +1,15 @@
+import { cameraController } from './cameraControl.ts'
 import { custom } from './custom.ts'
 import type { ScenarioId } from './network.ts'
 import { scenarios } from './network.ts'
-import { actuated, fixed, HZ, waitPriority, wave } from './signals.ts'
+import { paired, sitePlans } from './phases.ts'
+import type { SiteId } from './queretaro.ts'
+import { actuated, fixed, greenTime, HZ, waitPriority, wave } from './signals.ts'
 import type { Controller } from './signals.ts'
 import { TrafficSimulation } from './simulation.ts'
 import type { Settings } from './simulation.ts'
 
-export const controllers = { fixed, actuated, wait: waitPriority, wave, custom }
+export const controllers = { fixed, camera: {forSimulation: cameraController}, actuated, wait: waitPriority, wave, custom }
 export type Policy = keyof typeof controllers
 export type Metrics = ReturnType<TrafficSimulation['metrics']>
 export interface Result {
@@ -16,6 +19,10 @@ export interface Result {
   settings: Settings
   metrics: Metrics
   stopped: boolean
+}
+
+export function usesGreenLimit(policy: Policy) {
+  return policy === 'camera' || policy === 'actuated'
 }
 
 export function availablePolicies(scenario: ScenarioId) {
@@ -52,9 +59,28 @@ export function sameDemand(a: Result, b: Result) {
     inputs.every(key => a.settings[key] === b.settings[key])
 }
 
+function timingKey(run: Result) {
+  // Use the phase editor's ordered id-duration format even for untouched plans.
+  const plan = sitePlans[run.scenario as SiteId] ?? paired
+  const schedule = run.settings.schedule ?? plan.map((phase,i) =>
+    (i + 1) + '-' + greenTime(phase,run.settings)).join('_')
+  return JSON.stringify([schedule, run.settings.yellow])
+}
+
 export function planKey(run: Result) {
-  const {avenueGreen, crossGreen, turnGreen, yellow, schedule} = run.settings
-  return JSON.stringify([run.policy, run.customName, schedule ?? [avenueGreen, crossGreen, turnGreen], yellow])
+  return JSON.stringify([run.policy, run.customName, timingKey(run)])
+}
+
+// Input rows already share a demand stream. Never silently substitute another
+// timing plan if the matching fixed run has dropped out of history.
+export function comparisonRows(rows: Result[], reference?: string) {
+  const manual = rows.find(r => planKey(r) === reference)
+  const fixed = new Map(rows.filter(r => r.policy === 'fixed').map(r => [timingKey(r), r]))
+  return rows.map(run => {
+    const baseline = manual ?? fixed.get(timingKey(run))
+    const delta = baseline ? run.metrics.passed - baseline.metrics.passed : undefined
+    return {run, baseline, delta}
+  })
 }
 
 // History is newest first. Keep the selected run and one row per distinct plan.
@@ -64,7 +90,10 @@ export function comparableRuns(selected: Result, history: Result[]) {
     if (sameDemand(selected, run) && !plans.has(planKey(run))) plans.set(planKey(run), run)
   }
   const order = availablePolicies(selected.scenario)
-  return Array.from(plans.values()).sort((a, b) => order.indexOf(a.policy) - order.indexOf(b.policy))
+  const timings = [...new Set(Array.from(plans.values(), timingKey))]
+  return Array.from(plans.values()).sort((a, b) =>
+    timings.indexOf(timingKey(a)) - timings.indexOf(timingKey(b)) ||
+    order.indexOf(a.policy) - order.indexOf(b.policy))
 }
 
 export interface CustomPolicy {
@@ -75,15 +104,18 @@ export interface CustomPolicy {
 
 // Yield often enough to let a browser display progress or cancel the experiment.
 // Node clients can consume the same generator synchronously.
-export function* compare(scenario: ScenarioId, settings: Settings, seconds: number, registered?: CustomPolicy) {
+export function* compare(scenario: ScenarioId, settings: Settings, seconds: number, registered?: CustomPolicy,
+    policies = availablePolicies(scenario)) {
   const end = durationTicks(seconds)
-  const policies = availablePolicies(scenario)
   const results: Result[] = []
   for (const [index, policy] of policies.entries()) {
     const extension = policy === 'custom' ? registered : undefined
     const sim = new TrafficSimulation(scenario, settings, extension?.fn ?? controllers[policy])
     extension?.reset?.()
-    while (!advanceTrial(sim, end, HZ * 15)) {
+    // Mesh visibility is costlier than the lane sensors. Keep cancellation
+    // responsive on a four-junction corridor while sampling all approaches.
+    const chunk = HZ * (policy === 'camera' ? 2 : 15)
+    while (!advanceTrial(sim, end, chunk)) {
       yield (index + sim.ticks / end) / policies.length
     }
     const run = result(sim, policy, false, extension?.name)

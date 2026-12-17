@@ -1,0 +1,137 @@
+#help { flex-shrink: 0; min-width: 36px; height: 36px; gap: 7px; color: #d5d9df; font-size: 13px }
+#help:hover { color: var(--accent); background: #ffffff0c }
+#help span { display: none }
+@media (min-width: 1260px) {
+  #help { padding: 0 8px }
+  #help span { display: inline }
+}
+@media (max-width: 470px) {
+  #help { min-width: 33px; height: 33px }
+  #scenario small { display: none }
+}
+@media (max-width: 365px) {
+  header { gap: 5px; padding-inline: 8px }
+  header .brand img { width: 25px; height: 25px }
+}
+
+#guide[open] {
+  display: flex; flex-direction: column; width: min(560px,94vw); max-height: 91dvh;
+  padding: 0; background: #191c21; overflow: hidden;
+}
+#guide .dialog-title { padding: 14px 22px; border-bottom: 1px solid var(--edge); margin: 0 }
+#guide h2, .guide-section summary, .guide-section h4, .tour-heading, .guide-links { display: flex; align-items: center; gap: 10px }
+#guide h2 svg, #tour-start > svg, .guide-section summary svg:first-child { color: var(--accent) }
+.guide-content { padding: 18px 22px; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain }
+#tour-start {
+  border: 1px solid #4ebc965c; background: linear-gradient(115deg,#183a32,#162c29); text-align: left;
+  width: 100%; padding: 16px; gap: 14px; border-radius: 13px; justify-content: start;
+}
+#tour-start:hover { border-color: var(--accent) }
+#tour-start svg:first-child { width: 29px; height: 29px }
+#tour-start svg:last-child, .guide-section summary svg:last-child { margin-left: auto }
+#tour-start strong { font-size: 15px; font-weight: 630; letter-spacing: -.25px }
+#tour-start small { display: block; margin-top: 4px; color: #add5c9; font-size: 12px }
+#guide-note { margin: 10px 0 18px; font-size: 12px; color: var(--muted) }
+#guide h3 { margin-bottom: 6px }
+.guide-section { border-bottom: 1px solid #ffffff14 }
+.guide-section summary { cursor: pointer; padding: 13px 2px; font-size: 14px; font-weight: 520; list-style: none }
+.guide-section summary::-webkit-details-marker { display: none }
+.guide-section summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px }
+.guide-section summary:hover, .guide-section[open] summary { color: var(--accent) }
+.guide-section summary svg:last-child { width: 16px; color: var(--muted) }
+.guide-section[open] summary svg:last-child { transform: rotate(180deg) }
+.guide-section section { margin: 0 2px 14px; padding-left: 15px; border-left: 2px solid #39574e }
+.guide-section h4 { font-size: 13px; margin: 0 0 5px; font-weight: 630; justify-content: space-between }
+.guide-section h4 button { color: var(--accent); font-size: 12px; padding: 6px 8px; background: #61e8b712; gap: 5px; flex-shrink: 0 }
+.guide-section h4 button:hover { background: #61e8b725 }
+.guide-section p { margin: 4px 0 }
+body:not(.city) .guide-section .city-only { display: none }
+.guide-section button svg, .guide-links svg { width: 15px; height: 15px }
+.guide-links { justify-content: space-between; margin-top: 18px }
+#guide .shortcuts { margin: 0 0 14px }
+
+/* Reveal controls for the tour without changing the user's layout preferences. */
+.touring #scrim, .touring.camera-large #camera-panel, .touring #inspect { visibility: hidden }
+.touring.camera-large #map-space > :not(#inspect) { visibility: visible }
+.touring.tour-stats #stats { display: grid }
+.touring.tour-stats .compact-metrics #phase-status { visibility: hidden }
+@media (max-height: 550px) {
+  /* In landscape the horizontal toolbar otherwise covers the wait and speed. */
+  .touring.tour-stats .map-tools { display: none }
+  .touring.tour-stats #stats { width: min(330px, 100% - 2 * var(--inset)); max-width: none }
+}
+.touring.expanded.tour-header header { display: flex; position: fixed; inset: 0 0 auto }
+.tour-panel:is(.camera-open,.hide-panel,.expanded) aside {
+  display: flex; position: fixed; top: var(--header); right: 0; bottom: 0; z-index: 4;
+}
+.touring.camera-open:not(.tour-panel) aside { visibility: hidden }
+@media (max-width: 970px) {
+  .touring.tour-panel aside { display: flex }
+  .touring:not(.tour-panel) aside { visibility: hidden }
+}
+
+#tour[open] {
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  padding: 0; border: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: hidden;
+  backdrop-filter: none;
+}
+#tour::backdrop { background: transparent; backdrop-filter: none }
+#spotlight {
+  position: absolute; border-radius: 12px; border: 2px solid var(--accent);
+  box-shadow: 0 0 0 200vmax #05080daa, 0 0 18px #61e8b760;
+}
+#tour-card {
+  position: absolute; width: min(348px,calc(100vw - 20px)); background: #1b2025;
+  border-radius: 15px; box-shadow: 0 0 0 1px #54786b, 0 10px 38px #0006;
+}
+.tour-body { display: flex; flex-direction: column; max-height: inherit; padding: 12px 18px 18px }
+.tour-body > :not([aria-live]) { flex-shrink: 0 }
+.tour-body [aria-live] { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain }
+#tour-card::before {
+  content: ''; position: absolute; width: 12px; height: 12px; transform: rotate(45deg);
+  background: inherit; border: 0 solid #54786b;
+}
+#tour-card[data-side=below]::before { top: -7px; left: calc(var(--pointer) - 6px); border-width: 1px 0 0 1px }
+#tour-card[data-side=above]::before { bottom: -7px; left: calc(var(--pointer) - 6px); border-width: 0 1px 1px 0 }
+#tour-card[data-side=left]::before { right: -7px; top: calc(var(--pointer) - 6px); border-width: 1px 1px 0 0 }
+#tour-card[data-side=right]::before { left: -7px; top: calc(var(--pointer) - 6px); border-width: 0 0 1px 1px }
+.tour-heading { justify-content: space-between; margin: -3px -8px 8px 0 }
+#tour-index { color: #cad1d7; gap: 6px; font-size: 12px; padding: 7px 0 }
+#tour-index:hover { color: var(--accent) }
+#tour-card button svg { width: 16px; height: 16px }
+#tour-track { background: #353c42; border-radius: 3px; height: 3px; margin-bottom: 14px }
+#tour-track div { background: var(--accent); height: 100%; border-radius: inherit }
+#tour-progress { font: 550 12px 'JetBrains Mono',monospace; color: var(--accent) }
+#tour-card h2 { margin: 6px 0 7px; font-size: 18px }
+#tour-card p { margin: 0; color: #d0d5dc }
+#tour-card .dialog-buttons { justify-content: space-between; margin-top: 17px }
+#tour-card .action { gap: 5px }
+#tour-back:disabled { visibility: hidden }
+@media (max-width: 470px) {
+  #guide .dialog-title, .guide-content { padding: 14px 16px }
+  #guide h2 { font-size: 17px }
+  #tour-start { padding: 14px 12px; gap: 9px }
+  #tour-start strong { font-size: 14px }
+  .guide-section section { padding-left: 10px }
+  .guide-section summary { font-size: 13px }
+}
+@media (max-height: 640px) {
+  .tour-body { padding: 8px 14px 12px }
+  #tour-card p { line-height: 1.4; font-size: 12.5px }
+  #tour-card .dialog-buttons { margin-top: 10px }
+  #tour-card .action { height: 34px }
+  #tour-track { margin-bottom: 8px }
+  .tour-heading { margin-bottom: 5px }
+  #tour-card h2 { font-size: 16px }
+}
+
+@media (max-height: 450px) {
+  .tour-body { padding: 6px 10px 10px }
+  .tour-heading { margin-bottom: 1px }
+  #tour-card .action { height: 31px; padding: 0 7px; font-size: 12px; gap: 2px }
+  #tour-card h2 { margin-block: 3px; font-size: 15px }
+  #tour-card p { font-size: 12px; line-height: 1.35 }
+  #tour-track { margin-bottom: 4px }
+  #tour-card .dialog-buttons { margin-top: 6px }
+  #tour-progress { font-size: 11px }
+}

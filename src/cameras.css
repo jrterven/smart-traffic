@@ -132,9 +132,9 @@
   .camera-open .map-tools #expand { position: absolute; right: calc(100% + 6px); bottom: 0 }
 }
 /* Short northern approaches can put the opposite mast under the dashboard. */
-.compact-metrics #stats { padding-top: 0 }
-.compact-metrics #stats > span:not(#counts) { display: none }
-.compact-metrics #stats #counts { margin-top: 0; border-top: 0 }
+:where(body:not(.tour-stats)) .compact-metrics #stats { padding-top: 0 }
+:where(body:not(.tour-stats)) .compact-metrics #stats > span:not(#counts) { display: none }
+:where(body:not(.tour-stats)) .compact-metrics #stats #counts { margin-top: 0; border-top: 0 }
 .compact-metrics #phase-status, .compact-metrics #inspect { top: calc(var(--inset) + 50px) }
 .compact-metrics #inspect { max-height: calc(100% - 80px) }
 .compact-phase #phase-status, .tight-map #stats { display: none }

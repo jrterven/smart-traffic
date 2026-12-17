@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+import { Activity, ArrowUpRight, BookOpen, ChevronLeft, Keyboard, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity as InfinityIcon, LayoutGrid, Link2, Route, Square,
   createElement, Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, ScanEye, ScanLine,
   Pause, Play, Plus, RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X } from 'lucide'
@@ -8,9 +8,10 @@ import { corridors, scenarios } from './sim/network.ts'
 import { firstSite, flights, satellite, siteIds } from './sim/queretaro.ts'
 import { loadPhoto } from './render/site.ts'
 import type { ScenarioId } from './sim/network.ts'
-import { DT, HZ, light } from './sim/signals.ts'
+import { DT, HZ, light, MIN_GREEN } from './sim/signals.ts'
+import { SAMPLE_TICKS } from './sim/cameraControl.ts'
 import type { Controller } from './sim/signals.ts'
-import { advanceTrial, controllers, durationTicks, result } from './sim/backtest.ts'
+import { advanceTrial, controllers, durationTicks, result, usesGreenLimit } from './sim/backtest.ts'
 import type { Policy, CustomPolicy, Result } from './sim/backtest.ts'
 import { trafficModels } from './sim/demand.ts'
 import { csvRow } from './sim/export.ts'
@@ -24,9 +25,10 @@ import { localizePage, spanish, t } from './locale.ts'
 import { setSitePanel, showPlan, updateSitePanel } from './phasePanel.ts'
 import { cameraDetections } from './render/detections.ts'
 import { CameraPanel } from './cameraPanel.ts'
+import { simulatorHelp } from './help.ts'
 import { fleetViewer } from './fleetViewer.ts'
 
-const icons = { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+const icons = { Activity, ArrowUpRight, BookOpen, ChevronLeft, Keyboard, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity: InfinityIcon, LayoutGrid, Link2, Route, Square,
   Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus, ScanEye, ScanLine,
   RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X }
@@ -91,8 +93,7 @@ function updateSlider(name: SliderKey) {
   const street = name === 'avenueGreen' ? site?.avenue : name === 'crossGreen' ? site?.cross : undefined
   const caption = street ? (spanish ? 'Verde en ' + street.name : street.name + ' green')
     : t(name === 'leftTurns' && site?.northEntryOnly ? 'Left turns from south Pasteur' : label)
-  get('label[for=' + name + ']').textContent = policy === 'actuated' && name.endsWith('Green')
-    ? (spanish ? caption.replace('Verde', 'Verde máx.') : 'Max. ' + (street ? caption : caption.toLowerCase())) : caption
+  get('label[for=' + name + ']').textContent = caption
 }
 for (const field of all('[data-slider]')) {
   const name = field.dataset.slider as SliderKey
@@ -147,6 +148,8 @@ function selectOption(parent: string, id: string) {
 function pickPolicy(key: Policy) {
   policy = key
   sim.controller = key === 'custom' && userPolicy ? userPolicy.fn : controllers[key]
+  get('#camera-info').hidden = get('#camera-help').hidden = key !== 'camera'
+  get('#algorithm svg:first-child').replaceWith(icon(key === 'camera' ? 'Cctv' : 'Timer'))
   get('#algorithm span').textContent = t(policies[key][0])
   selectOption('#policies', key)
   updateSlider('avenueGreen')
@@ -158,6 +161,7 @@ function pickPolicy(key: Policy) {
     ? 'Running the queue example. Edit src/sim/custom.ts or connect a function with the Controller API.'
     : 'Your registered controller is active.')
   const hideGreen = key === 'custom' || key === 'wait' || !!sim.settings.schedule
+  get('#green-limit').hidden = hideGreen || !usesGreenLimit(key)
   get('[data-slider=avenueGreen]').hidden = get('[data-slider=crossGreen]').hidden = hideGreen
   get('[data-slider=turnGreen]').hidden = hideGreen || !sim.network.plan.some(p => p.extension)
   get('#signal-plan').replaceChildren(t(sim.settings.schedule ? 'Custom plan' : 'Phases'), icon('ChevronRight'))
@@ -303,8 +307,16 @@ const panel = resultsPanel({
   current: currentResult, locked, reuse: run => void reuse(run), custom: () => userPolicy, notify: toast,
 })
 on('#vehicles', () => settings.showModal())
-on('#help', () => get<HTMLDialogElement>('#guide').showModal())
-document.querySelectorAll('dialog').forEach(dialog => {
+const help = simulatorHelp(closeMenus)
+on('#camera-help', () => {
+  closeMenus()
+  get('#guide-minimum').textContent = MIN_GREEN + ' s'
+  get('#guide-interval').textContent = SAMPLE_TICKS / HZ + ' s'
+  get('#guide-yellow').textContent = sim.settings.yellow + ' s'
+  get<HTMLDialogElement>('#camera-guide').showModal()
+  get('.camera-guide-body').scrollTop = 0
+})
+document.querySelectorAll<HTMLDialogElement>('dialog:not(#tour)').forEach(dialog => {
   dialog.querySelector('button')!.onclick = () => dialog.close()
   dialog.onclick = e => {
     const b = dialog.getBoundingClientRect()
@@ -332,7 +344,7 @@ function setPhase(next: Phase) {
   get('#stop').hidden = get('#lock-note').hidden = !inTrial
   get('#progress').hidden = !inTrial || manual
   document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
-    '.experiment input, .experiment button:not(#signal-plan,.open-fleet), #settings input, #scenario, #reset, #restart'
+    '.experiment input, .experiment button:not(#signal-plan,#camera-help,.open-fleet), #settings input, #scenario, #reset, #restart'
   ).forEach(control => control.disabled = inTrial)
   duration.disabled = manual || inTrial
   get<HTMLButtonElement>('#compare').disabled = inTrial || (manual && phase !== 'finished')
@@ -585,7 +597,7 @@ function playbackFraction() {
 }
 
 function frame(now: number) {
-  if (phase === 'running') {
+  if (phase === 'running' && !help.open()) {
     lag += Math.max(0, Math.min(0.25, (now - last) / 1000)) * rate
     const ticks = Math.floor(lag / DT)
     if (ticks > 0) {
@@ -634,4 +646,5 @@ Object.assign(window, { smartTraffic: api })
 configureDuration(preset.seconds)
 cameras.restore(url.searchParams)
 resetTrial(false, false)
+if (url.searchParams.get('tour') === '1') help.start()
 requestAnimationFrame(frame)
