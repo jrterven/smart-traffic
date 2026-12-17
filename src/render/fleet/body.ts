@@ -228,7 +228,10 @@ function commercial(mesh: Mesh, d: Design) {
     for (const s of [-1,1]) {
       mesh.box(m.trim,x,s*width/2,1.15,span,0.027,0.116)
       mesh.box(m.chrome,-length/2,s*width*0.31,height/2+0.55,0.048,0.052,height-1.27)
-      mesh.box(m.tail,-length/2,s*width*0.419,1.175,0.042,0.17,0.071)
+      const rear = -length / 2, lamp = s * (width / 2 - 0.218)
+      mesh.box(m.trim,rear,lamp,1.19,0.052,0.354,0.162)
+      mesh.box(m.tail,rear-0.029,lamp-s*0.065,1.19,0.018,0.19,0.12)
+      mesh.box(m.blinker,rear-0.029,lamp+s*0.103,1.19,0.018,0.116,0.12)
     }
     mesh.box(m.trim,-length/2,0,height/2+0.55,0.025,0.019,height-1.1)
   }

@@ -5,6 +5,9 @@ import { appearance, catalog, finishes } from '../src/render/fleet/catalog.ts'
 import { buildMesh } from '../src/render/fleet/body.ts'
 import { material, stride } from '../src/render/fleet/mesh.ts'
 import { cameraTraffic } from '../src/render/cameras.ts'
+import { fleetPose } from '../src/render/fleet/traffic.ts'
+import { coordinates, scenarios } from '../src/sim/network.ts'
+import type { ScenarioId } from '../src/sim/network.ts'
 import { DT, HZ } from '../src/sim/signals.ts'
 import { models, TrafficSimulation } from '../src/sim/simulation.ts'
 
@@ -26,18 +29,67 @@ test('each fleet entry has unique 3D geometry before paint is applied', () => {
     const coords = new Float32Array(count*3)
     const materials = new Set<number>()
     let ground = Infinity
+    let nose = -Infinity
     for (let i = 0; i < count; i++) {
       for (let k = 0; k < 3; k++) coords[i*3+k] = vertices[i*stride+k]
       ground = Math.min(ground,coords[i*3+2])
+      nose = Math.max(nose,coords[i*3])
       materials.add(vertices[i*stride+6])
     }
     assert.equal(ground,0,model.name)
+    assert.ok(Math.abs(nose - model.length / 2) < 0.0001, model.name)
     for (const mat of [material.paint,material.screen,material.rim,material.headlight,material.blinker,material.brake]) {
       assert.ok(materials.has(mat),model.name)
     }
     shapes.add(createHash('sha256').update(coords).digest('hex'))
   }
   assert.equal(shapes.size,catalog.length)
+})
+
+test('the visible bumper and road counters cross together, including partial frames', () => {
+  const sim = new TrafficSimulation(site, {seed:42})
+  const seen = new Set<string>()
+  for (let tick = 0; tick < 90 * HZ; tick++) {
+    const before = sim.visibleCounts(1)
+    sim.step()
+    const {byRoad} = sim.metrics()
+    assert.deepEqual(sim.visibleCounts(0), before)
+    assert.deepEqual(sim.visibleCounts(1), {avenue:byRoad[0].vehicles, cross:byRoad[1].vehicles})
+    for (const f of [0.25, 0.5, 0.75, 1]) {
+      const expected = {...before}
+      for (const v of sim.vehicles) {
+        const stop = v.passing
+        if (!stop || v.previous + v.length / 2 >= stop.at) continue
+        const {model, x, y, angle} = fleetPose(v, f)
+        const bar = coordinates(v.lane, stop.at)
+        const dx = x + Math.cos(angle)*model.length/2 - bar.x
+        const dy = y + Math.sin(angle)*model.length/2 - bar.y
+        if (dx*Math.cos(bar.angle) + dy*Math.sin(bar.angle) >= -1e-9) {
+          expected[v.lane.axis]++
+          seen.add(model.name)
+        }
+      }
+      assert.deepEqual(sim.visibleCounts(f), expected, 'tick ' + tick + ' at ' + f)
+    }
+  }
+  assert.ok(seen.has('Chevrolet Spark') && seen.has('Isuzu ELF'))
+  sim.reset()
+  assert.deepEqual(sim.visibleCounts(0), {avenue:0, cross:0})
+})
+
+test('each scenario displays the same unique avenue count and cross-street totals as a replay', () => {
+  for (const id of Object.keys(scenarios) as ScenarioId[]) {
+    const sim = new TrafficSimulation(id, {seed:42})
+    for (let i=0; i<60*HZ; i++) {
+      const before = sim.visibleCounts(1)
+      sim.step()
+      const [avenue,...cross] = sim.throughput().byRoad
+      assert.deepEqual(sim.visibleCounts(0),before,id)
+      assert.deepEqual(sim.visibleCounts(1), {
+        avenue:avenue.vehicles, cross:cross.reduce((n,row) => n+row.vehicles,0)
+      },id)
+    }
+  }
 })
 
 test('all catalog models and finishes occur in seeded traffic', () => {

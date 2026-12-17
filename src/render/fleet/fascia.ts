@@ -63,7 +63,8 @@ export function fascia(mesh: Mesh, d: Design, end: number, face: Panel) {
   }
   const py = front ? 0.36 : 0.455
   panel(m.trim,0,py,0.495/d.width,0.181/(d.belt-0.18),0.046)
-  panel(m.plate,0,py,0.455/d.width,0.139/(d.belt-0.18),0.051)
+  // The front plate reaches the nominal bumper used by the line detector.
+  panel(m.plate,0,py,0.455/d.width,0.139/(d.belt-0.18),front ? 0.054 : 0.051)
 
   for (const s of [-1,1]) {
     if (front && round) {
@@ -108,7 +109,8 @@ export function fascia(mesh: Mesh, d: Design, end: number, face: Panel) {
         panel(m.brake,s*0.849,0.72,0.045,0.176,0.037)
       }
     }
-    panel(m.blinker,s*0.891,0.693,0.102,0.066,0.05)
+    // Truck rear lamps mount on the outside of the cargo box.
+    if (front || kind !== 'truck') panel(m.blinker,s*0.891,0.693,0.102,0.066,0.05)
     if (front) {
       panel(m.trim,s*0.787,0.286,0.224,0.224,0.013,0.25)
       panel(m.chrome,s*0.793,0.237,0.153,0.026,0.025)

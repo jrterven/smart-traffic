@@ -1,22 +1,22 @@
-import { vehiclePose } from '../sim/simulation.ts'
 import type { Vehicle } from '../sim/simulation.ts'
+import type { FleetPose } from './fleet/traffic.ts'
 import { box, glow, surface } from './terrain.ts'
 import type { Context } from './terrain.ts'
-import { appearance } from './fleet/catalog.ts'
-import { renderFleet } from './fleet/renderer.ts'
+import { onRendererChange, renderFleet } from './fleet/renderer.ts'
 
 const sprites = new Map<string, HTMLCanvasElement>()
+onRendererChange(() => sprites.clear())
 
 // Bake an orthographic view of the same mesh used in the camera feeds.
 // The cache is bounded even when a long trial sees every paint combination.
-function sprite(car: ReturnType<typeof appearance>) {
+function sprite(car: FleetPose) {
   const key = car.model.name + car.color
   const cached = sprites.get(key)
   if (cached) return cached
   if (sprites.size >= 384) sprites.delete(sprites.keys().next().value!)
   const {length,width} = car.model
   const c = surface((length + 1)*34,(width + 1)*34)
-  renderFleet(c,[{...car,x:0,y:0,angle:0,roll:0,braking:false,indicator:0}],'day')
+  renderFleet(c,[{model:car.model,color:car.color,x:0,y:0,angle:0,roll:0,braking:false,indicator:0}],'day')
   sprites.set(key,c.canvas)
   return c.canvas
 }
@@ -38,12 +38,12 @@ function beams() {
 }
 const beam = beams()
 
-export function drawHeadlights(c: Context, v: Vehicle, fraction: number) {
-  const {x, y, angle} = vehiclePose(v, fraction)
+export function drawHeadlights(c: Context, car: FleetPose) {
+  const {x, y, angle, vehicle, model} = car
   c.save()
   c.translate(x, y)
   c.rotate(angle)
-  c.drawImage(beam, appearance(v).model.length / 2 - 0.1, -3, 4.5 + Math.min(10, v.speed), 6)
+  c.drawImage(beam, model.length / 2 - 0.1, -3, 4.5 + Math.min(10, vehicle.speed), 6)
   c.restore()
 }
 
@@ -55,10 +55,9 @@ export function turnIndicator(v: Vehicle, blink: boolean) {
   return 0
 }
 
-export function drawVehicle(c: Context, v: Vehicle, fraction: number, dark: boolean, blink: boolean) {
-  const car = appearance(v)
+export function drawVehicle(c: Context, car: FleetPose, dark: boolean, blink: boolean) {
   const { width: h, length: w } = car.model
-  const {x, y, angle} = vehiclePose(v, fraction)
+  const {x, y, angle, vehicle:v} = car
   c.save()
   c.translate(x + 0.39, y + 0.43)
   c.rotate(angle)

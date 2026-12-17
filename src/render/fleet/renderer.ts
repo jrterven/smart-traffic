@@ -100,7 +100,7 @@ function pipeline(gl: WebGL2RenderingContext) {
       gl.bindVertexArray(mesh.vao)
       gl.uniform4f(pose,v.x,v.y,Math.cos(v.angle),Math.sin(v.angle))
       gl.uniform4f(size,d.length/2,d.width/2,d.radius,5+Math.round(d.wheelbase*100)%4)
-      gl.uniform2f(steering,d.frontAxle,v.steer ?? 0)
+      gl.uniform3f(steering,d.frontAxle,d.hubOffset,v.steer ?? 0)
       gl.uniform4f(motion,v.roll,Number(v.braking),v.indicator,daylight)
       gl.uniform3f(color,(v.color>>16)/255,((v.color>>8)&255)/255,(v.color&255)/255)
       if (pass==='shadow') gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,mesh.count*2)
@@ -124,33 +124,54 @@ function pipeline(gl: WebGL2RenderingContext) {
       gl.disable(gl.BLEND)
       gl.depthMask(true)
     }
+    // A context can be lost mid-frame, before the browser dispatches its
+    // event. Never copy a discarded buffer into a persistent map sprite.
+    if (gl.isContextLost()) return false
     c.save()
     c.resetTransform()
     c.drawImage(gl.canvas,0,H-height,width,height,0,0,width,height)
     c.restore()
+    return !gl.isContextLost()
   }
 }
 
-let gpu: ReturnType<typeof pipeline> | undefined
-function initialize() {
+const changes = new EventTarget()
+
+// Even a paused feed or a stationary preview must switch rendering backends.
+export function onRendererChange(refresh: () => void) {
+  changes.addEventListener('change',refresh)
+}
+
+function initialize(): typeof software {
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
   const gl = canvas.getContext('webgl2',{alpha:true,antialias:true})
-  if (!gl) return
+  if (!gl) return software
+  let gpu: ReturnType<typeof pipeline> | undefined
+  const rebuild = () => {
+    try { gpu = pipeline(gl) } catch (error) { console.warn(error) }
+  }
   canvas.addEventListener('webglcontextlost',e => {
     e.preventDefault()
     gpu = undefined
+    changes.dispatchEvent(new Event('change'))
   })
-  canvas.addEventListener('webglcontextrestored',()=>{ gpu = pipeline(gl) })
-  return pipeline(gl)
+  canvas.addEventListener('webglcontextrestored',() => {
+    rebuild()
+    changes.dispatchEvent(new Event('change'))
+  })
+  rebuild()
+  // Keep a strong reference to the offscreen context while its GPU
+  // resources are gone, so the browser can still deliver restoration.
+  return (c, vehicles, mode, camera) => {
+    if (gl.isContextLost() || !gpu?.(c,vehicles,mode,camera)) software(c,vehicles,mode,camera)
+  }
 }
 
-let initialized = false
+let render: typeof software | undefined
 export function renderFleet(c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens) {
-  if (!initialized) {
-    initialized = true
-    try { gpu = initialize() } catch (error) { console.warn(error) }
-  }
-  if (vehicles.length) (gpu ?? software)(c,vehicles,mode,camera)
+  if (!vehicles.length) return
+  render ??= initialize()
+  render(c,vehicles,mode,camera)
 }

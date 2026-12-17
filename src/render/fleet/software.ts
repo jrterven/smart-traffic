@@ -34,14 +34,25 @@ export function software(c: Context, vehicles: Instance[], mode: Lighting, camer
   depth.fill(-Infinity)
   const ambient = mode==='day' ? 1 : mode==='sunset' ? 0.71 : 0.34
   for (const v of vehicles) {
-    const {model, color, angle} = v
+    const {model, color, angle, steer = 0} = v
     let mesh = meshes.get(model)
     if (!mesh) { mesh = pack(model); meshes.set(model,mesh) }
     const {vertices:p,faces:f} = mesh
     if (points.length < p.length) points = new Float32Array(p.length)
     const u = Math.cos(angle), r = Math.sin(angle)
+    const sin = Math.sin(steer), cos = Math.cos(steer)
+    const tireTop = Math.fround(2 * model.radius)
     for (let i=0;i<p.length;i+=stride) {
-      const x = p[i], y = p[i+1], z = p[i+2]
+      let x = p[i], y = p[i+1]
+      const z = p[i+2], mat = p[i+6]
+      // Match vehicle.vert. Rotate each front wheel around its own hub
+      // before placing the body in the street. The cached mesh stays neutral.
+      if (steer && x > 0 && z <= tireTop && (mat === m.rim || mat === m.rubber)) {
+        const hub = Math.sign(y) * model.hubOffset
+        const dx = x - model.frontAxle, dy = y - hub
+        x = model.frontAxle + dx * cos - dy * sin
+        y = hub + dx * sin + dy * cos
+      }
       if (camera) {
         const {dx,dy,lens} = camera
         const a = v.x-camera.x+x*u-y*r, b = v.y-camera.y+x*r+y*u

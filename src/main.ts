@@ -54,6 +54,7 @@ let records: string[] = []
 let lastSample = -1
 let rate = 1
 let lag = 0
+let playbackStartTick = 0
 let last = 0
 let lastReadout = 0
 let toastTimer = 0
@@ -317,6 +318,7 @@ function currentResult(stopped = false) { return result(sim, policy, stopped, us
 function setPhase(next: Phase) {
   phase = next
   const running = next === 'running'
+  if (running) playbackStartTick = sim.ticks
   const inTrial = locked()
   document.body.classList.toggle('paused', next === 'paused')
   document.body.classList.toggle('in-trial', inTrial)
@@ -573,11 +575,10 @@ function readout() {
   }
   get('#limit').textContent = manual ? ' / ∞' : ' / ' + clock(lastDuration, true)
   get('#progress').style.width = Math.min(100, 100 * sim.time / lastDuration) + '%'
-  get('#main-count').textContent = String(m.byRoad[0].vehicles)
-  get('#side-count').textContent = String(m.byRoad.slice(1).reduce((total, r) => total + r.vehicles, 0))
   panel.live()
 }
 
+const mainCount = get('#main-count'), sideCount = get('#side-count')
 function frame(now: number) {
   if (phase === 'running') {
     lag += Math.max(0, Math.min(0.25, (now - last) / 1000)) * rate
@@ -594,9 +595,14 @@ function frame(now: number) {
     readout()
     lastReadout = now
   }
-  const fraction = phase === 'running' ? lag / DT : 1
-  view.draw(fraction)
-  if (cameras.open) cameras.draw(fraction, stamp)
+  // Pause and single-step show the completed tick. Don't replay that
+  // tick backwards while waiting for the first physics step after resume.
+  const fraction = phase === 'running' && sim.ticks > playbackStartTick ? lag / DT : 1
+  const {avenue, cross} = sim.visibleCounts(fraction)
+  if (mainCount.textContent !== String(avenue)) mainCount.textContent = String(avenue)
+  if (sideCount.textContent !== String(cross)) sideCount.textContent = String(cross)
+  const traffic = view.draw(fraction)
+  if (cameras.open) cameras.draw(fraction, stamp, traffic)
   requestAnimationFrame(frame)
 }
 

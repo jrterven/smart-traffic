@@ -163,7 +163,7 @@ function design(kind: Kind, [name, style, l, w, h, wb, hood, deck, nose, roof]: 
   const belt = tall ? kind === 'truck' ? 1.57 : 1.26 :
     Math.max(radius * 2 + 0.15, Math.min(height * (sport ? 0.68 : 0.622), 1.12))
   return { name, style, kind, nose, roof, length, width, height, radius, wheelbase,
-    frontAxle: wheelbase / 2 + bias, rearAxle: bias - wheelbase / 2, front, back,
+    frontAxle: wheelbase / 2 + bias, rearAxle: bias - wheelbase / 2, hubOffset: width / 2 - 0.13, front, back,
     roofFront: front - rake, roofBack: back + sweep, belt, square, pickup, sport }
 }
 

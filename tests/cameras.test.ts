@@ -145,7 +145,14 @@ test('sampling interpolated camera poses preserves turns, seeded traffic and bac
           assert.equal(vehicle.id, expected.id)
           assert.equal(vehicle.paint, expected.paint)
           assert.equal(vehicle.kind, expected.kind)
-          assert.deepEqual(pose, vehiclePose(expected, fraction))
+          assert.equal(pose.angle, vehiclePose(expected, fraction).angle)
+          assert.equal(pose.model.kind, expected.kind)
+          if (!vehicle.turn && !vehicle.clearing) {
+            const station = expected.previous + (expected.position - expected.previous) * fraction
+            const nose = coordinates(expected.lane, station + expected.length / 2)
+            assert.ok(Math.abs(pose.x + pose.model.length / 2 * Math.cos(pose.angle) - nose.x) < 1e-8)
+            assert.ok(Math.abs(pose.y + pose.model.length / 2 * Math.sin(pose.angle) - nose.y) < 1e-8)
+          }
           if (vehicle.turn || vehicle.clearing) turning = true
         }
       }

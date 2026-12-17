@@ -2,7 +2,9 @@ import { CornerUpLeft, CornerUpRight, createElement, LayoutGrid, Maximize, Minim
 import { t } from './locale.ts'
 import { light } from './sim/signals.ts'
 import type { Signal } from './sim/signals.ts'
-import { cameraTraffic, H, W } from './render/cameras.ts'
+import { H, W } from './render/cameras.ts'
+import type { FleetPose } from './render/fleet/traffic.ts'
+import { onRendererChange } from './render/fleet/renderer.ts'
 import type { Camera } from './render/cameras.ts'
 import { cameraScene, pavement } from './render/cameraScene.ts'
 import { renderFeed } from './render/cameraVehicles.ts'
@@ -98,6 +100,7 @@ export class CameraPanel {
 
   constructor(view: View, changed: () => void) {
     this.view = view
+    onRendererChange(() => this.invalidate())
     this.changed = changed
     byId('cameras').onclick = () => this.toggle()
     byId('camera-close').onclick = () => this.toggle()
@@ -216,7 +219,7 @@ export class CameraPanel {
 
   invalidate() { this.lastTick = -1 }
 
-  draw(fraction: number, stamp: string) {
+  draw(fraction: number, stamp: string, traffic: FleetPose[]) {
     const {sim, images, mode} = this.view
     if (this.mode !== mode) {
       this.mode = mode
@@ -228,7 +231,6 @@ export class CameraPanel {
     this.lastTick = sim.ticks
     this.lastFraction = fraction
     this.road ??= pavement(sim.network, images, mode)
-    const traffic = cameraTraffic(sim, fraction)
     for (const feed of this.feeds) {
       const {cam, tile, context} = feed
       feed.update(sim.signals[cam.junction], stamp)

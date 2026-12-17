@@ -1,14 +1,14 @@
 import { DT } from '../sim/signals.ts'
 import { H, project, W } from './cameras.ts'
-import type { Camera, VehiclePose } from './cameras.ts'
+import type { Camera } from './cameras.ts'
 import { glow } from './terrain.ts'
 import type { Context, Lighting } from './terrain.ts'
 import { turnIndicator } from './vehicles.ts'
-import { appearance } from './fleet/catalog.ts'
+import type { FleetPose } from './fleet/traffic.ts'
 import { renderFleet } from './fleet/renderer.ts'
 import type { Instance } from './fleet/renderer.ts'
 
-export function renderFeed(c: Context, background: HTMLCanvasElement, camera: Camera, traffic: VehiclePose[],
+export function renderFeed(c: Context, background: HTMLCanvasElement, camera: Camera, traffic: FleetPose[],
     mode: Lighting, blink: boolean, fraction: number) {
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0)
   c.drawImage(background, 0, 0, W, H)
@@ -22,8 +22,7 @@ export function renderFeed(c: Context, background: HTMLCanvasElement, camera: Ca
     if (depth < Math.max(1, near * 0.55 - margin) || depth > far + margin) continue
     const halfWidth = W / 2 * ((depth + margin) * cos + height * sin) / focal
     if (Math.abs(dy*camera.dx-dx*camera.dy) > halfWidth + margin) continue
-    const {vehicle:v,x,y,angle} = pose
-    const {model,color} = appearance(v)
+    const {vehicle:v,x,y,angle,model,color} = pose
     const roll = (v.distance - (1-fraction)*v.speed*DT) / model.radius
     let steer = 0
     if (v.turn) {

@@ -1,7 +1,7 @@
 import { t } from './locale.ts'
 import type { Vehicle } from './sim/simulation.ts'
 import { appearance, catalog, finishes } from './render/fleet/catalog.ts'
-import { renderFleet } from './render/fleet/renderer.ts'
+import { onRendererChange, renderFleet } from './render/fleet/renderer.ts'
 
 export function fleetViewer() {
   const dialog = document.querySelector<HTMLDialogElement>('#fleet')!
@@ -37,6 +37,7 @@ export function fleetViewer() {
     c.clearRect(0,0,canvas.width,canvas.height)
     renderFleet(c,[{model,color,angle,x:0,y:0,roll:0,braking:false,indicator:0}],'day',camera)
   }
+  onRendererChange(() => { if (dialog.open) draw() })
   function refresh() {
     select.selectedIndex = catalog.indexOf(model)
     count.textContent = String(select.selectedIndex+1).padStart(3,'0') + ' / ' + catalog.length

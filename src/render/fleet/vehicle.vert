@@ -10,7 +10,7 @@ uniform vec3 eye;
 uniform vec4 view; // horizontal direction, sine and cosine of pitch
 uniform vec2 scale;
 uniform vec4 pose; // centre, cosine and sine of heading
-uniform vec2 steering; // front axle position, steer angle
+uniform vec3 steering; // front axle position, hub offset, steer angle
 uniform vec4 size;
 
 out vec3 n, ray, local;
@@ -22,9 +22,9 @@ void main() {
   local = position;
   mat = int(surface);
   n = normal;
-  if ((mat==MAT_rim || mat==MAT_rubber) && local.x>0. && local.z<2.*size.z) {
-    vec2 hub = vec2(steering.x,sign(local.y)*(size.y-.13));
-    float s = sin(steering.y), c = cos(steering.y);
+  if ((mat==MAT_rim || mat==MAT_rubber) && local.x>0. && local.z<=2.*size.z) {
+    vec2 hub = vec2(steering.x,sign(local.y)*steering.y);
+    float s = sin(steering.z), c = cos(steering.z);
     mat2 steer = mat2(c,s,-s,c);
     local.xy = hub + steer*(local.xy-hub);
     n.xy = steer * n.xy;
