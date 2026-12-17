@@ -2,7 +2,7 @@ import { coordinates, LINE, WIDTH } from '../sim/network.ts'
 import type { Approach, Lane, Network, Stop } from '../sim/network.ts'
 import type { Pose } from '../sim/queretaro.ts'
 import type { TrafficSimulation } from '../sim/simulation.ts'
-import { fleetPose } from './fleet/traffic.ts'
+import { fleetPose, type FleetPose } from './fleet/traffic.ts'
 
 // Sample once for the entire mosaic, including turns and rear clearance.
 export function cameraTraffic(sim: TrafficSimulation, fraction: number) {
@@ -89,6 +89,20 @@ export function camerasAt(net: Network, junction: number): Camera[] {
     }
   }
   return views
+}
+
+// Share the renderer's broad phase with simulated detection. A vehicle
+// straddling a frame edge can still cover part of the image.
+export function cameraDepth(camera: Camera, pose: FleetPose) {
+  const {near, far, focal, cos, sin, height} = camera.lens
+  const dx = pose.x-camera.x, dy = pose.y-camera.y
+  const depth = dx*camera.dx + dy*camera.dy
+  // Allow for a tall vehicle entering the bottom edge of the frame.
+  const margin = pose.vehicle.length / 2 + 1.5
+  if (depth < Math.max(1, near * 0.55 - margin) || depth > far + margin) return undefined
+  const halfWidth = W / 2 * ((depth + margin) * cos + height * sin) / focal
+  if (Math.abs(dy*camera.dx-dx*camera.dy) > halfWidth + margin) return undefined
+  return depth
 }
 
 // Pinhole projection in a fixed 16:9 frame. The map and ground plane use

@@ -5,7 +5,9 @@ import { renderFleet } from '../../src/render/fleet/renderer.ts'
 import type { Instance } from '../../src/render/fleet/renderer.ts'
 import { surface } from '../../src/render/terrain.ts'
 import { drawVehicle } from '../../src/render/vehicles.ts'
-import { cameraTraffic } from '../../src/render/cameras.ts'
+import { camerasAt, cameraTraffic } from '../../src/render/cameras.ts'
+import { renderFeed } from '../../src/render/cameraVehicles.ts'
+import { detectVehicles } from '../../src/render/detections.ts'
 import { coordinates } from '../../src/sim/network.ts'
 import { TrafficSimulation } from '../../src/sim/simulation.ts'
 
@@ -89,4 +91,27 @@ export function crossings() {
     }
   }
   return sheet.canvas.toDataURL()
+}
+
+// Independently check which arrivals actually affect the camera pixels.
+// Removing a fully hidden car must leave the image identical.
+export function occlusion() {
+  const sim = new TrafficSimulation('cerro-blanco-fray-luis',{seed:42})
+  const cam = camerasAt(sim.network,0)[3]
+  const frame = surface(640,360)
+  const background = surface(640,360)
+  background.fillRect(0,0,640,360)
+  return [[21,87],[22,87],[24,75]].map(([seconds,id]) => {
+    while (sim.time < seconds) sim.step()
+    const poses = cameraTraffic(sim,1)
+    const blink = sim.time % 0.8 < 0.4
+    const captured = renderFeed(frame,background.canvas,cam,poses,'day',blink,1,true)!
+    const all = frame.getImageData(0,0,640,360).data
+    const remaining = poses.filter(p => p.vehicle.id !== id)
+    renderFeed(frame,background.canvas,cam,remaining,'day',blink,1)
+    const without = frame.getImageData(0,0,640,360).data
+    const changed = all.some((value,i) => value !== without[i])
+    const detected = captured.some(d => d.vehicleId === id)
+    return {changed, detected, captured, headless:detectVehicles(cam,poses,1,blink)}
+  })
 }

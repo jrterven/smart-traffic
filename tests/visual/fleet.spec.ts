@@ -142,3 +142,19 @@ test('resuming on the tick of a crossing keeps the displayed vehicle and count i
   expect(await count.textContent()).toBe('20')
   expect(await page.evaluate(hash,'#map')).toEqual(paused)
 })
+
+test('software camera detections agree with pixel changes when removing an arrival', async ({page}) => {
+  await page.addInitScript(disableWebGL)
+  await page.route('**/fixture', r => r.fulfill({contentType:'text/html', body:'<!DOCTYPE html>'}))
+  await page.goto('/fixture')
+  const results = await page.evaluate(async path => {
+    const scenes: typeof import('./scenes.ts') = await import(path)
+    return scenes.occlusion()
+  }, '/tests/visual/scenes.ts')
+  for (const {captured,headless} of results) expect(captured).toEqual(headless)
+  expect(results.map(({changed,detected}) => ({changed,detected}))).toEqual([
+    {changed:false, detected:false},
+    {changed:false, detected:false},
+    {changed:true, detected:true},
+  ])
+})

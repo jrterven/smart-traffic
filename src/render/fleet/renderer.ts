@@ -166,14 +166,15 @@ function initialize(): typeof software {
   rebuild()
   // Keep a strong reference to the offscreen context while its GPU
   // resources are gone, so the browser can still deliver restoration.
-  return (c, vehicles, mode, camera) => {
-    if (gl.isContextLost() || !gpu?.(c,vehicles,mode,camera)) software(c,vehicles,mode,camera)
+  return (c, vehicles, mode, camera, capture) => {
+    if (gl.isContextLost() || !gpu?.(c,vehicles,mode,camera)) return software(c,vehicles,mode,camera,capture)
+    return undefined
   }
 }
 
 let render: typeof software | undefined
-export function renderFleet(c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens) {
+export function renderFleet(c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens, capture = false) {
   if (!vehicles.length) return
   render ??= initialize()
-  render(c,vehicles,mode,camera)
+  return render(c,vehicles,mode,camera,capture)
 }

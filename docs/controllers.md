@@ -24,6 +24,32 @@ Use `traffic.scenario()` and `traffic.settings()` to inspect the current configu
 
 To keep a policy in source control, edit [src/sim/custom.ts](../src/sim/custom.ts), run `npm run dev` and choose **Custom controller**. The [built-in policies](../src/sim/signals.ts) implement the same interface.
 
+## Camera observations
+
+Use the browser console to sample the current frame. The optional argument selects a zero-based junction. Omit it to sample the entire network. An existing camera with no visible arrivals returns a count of zero and an empty detection list.
+
+```js
+const frames = window.smartTraffic.cameraDetections(0)
+console.table(frames.map(({camera, street, from, count}) => ({camera, street, from, count})))
+console.table(frames.flatMap(f => f.detections.map(d => ({camera: f.camera, ...d, ...d.box}))))
+```
+
+For headless experiments, import `cameraDetections` from [src/render/detections.ts](../src/render/detections.ts) and call `cameraDetections(sim, 0)` after a step. Both APIs return independent snapshots and work without a canvas. The browser uses the same interpolation as playback. Detection overlays leave the camera canvas unchanged. Signal timing, controller inputs and cumulative throughput statistics are independent of these observations.
+
+| Field | Meaning |
+| --- | --- |
+| `junction`, `camera` | Zero-based junction ID and one-based camera number within that junction |
+| `street`, `axis`, `dir`, `from` | Road name, network axis, direction sign and compass origin of arrivals |
+| `time`, `fraction` | Completed simulation time in seconds and interpolation fraction from the previous tick to that tick. Paused and headless samples default to 1 |
+| `width`, `height` | Canonical image size of 1280 × 720 regardless of tile size |
+| `count`, `detections` | Current visible vehicle count and one record per visible vehicle |
+| `vehicleId`, `kind`, `laneId`, `speed` | Vehicle ID within a run, simulation class, current lane ID and speed in m/s |
+| `box` | Visible bounds in canonical pixels, with `x` and `y` from the upper left, plus `width` and `height` |
+
+An incoming lane must lead to this signal next. Stopped vehicles and intended turns qualify until their front bumper reaches the stop bar. On a corridor the rear bumper must clear the previous junction before the next camera counts the arrival. Both checks use the interpolated vehicle position. All vehicles can block the view, including cross traffic.
+
+The detector projects the full vehicle meshes and requires at least four visible samples in a 640 × 360 depth buffer. Software cameras record the winning vehicle at each pixel while rendering. WebGL and headless runs use the same software sampling grid for reproducible counts. Antialiasing and resolution can affect which edges appear in the WebGL image. These synthetic observations do not account for weather, recognition errors or roadside obstructions. A zero count only describes the visible approach.
+
 ## Controller contract
 
 ```ts

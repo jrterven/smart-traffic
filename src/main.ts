@@ -1,6 +1,6 @@
 import { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity as InfinityIcon, LayoutGrid, Link2, Route, Square,
-  createElement, Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, ScanEye,
+  createElement, Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, ScanEye, ScanLine,
   Pause, Play, Plus, RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X } from 'lucide'
 import { TrafficSimulation } from './sim/simulation.ts'
 import type { Settings } from './sim/simulation.ts'
@@ -22,12 +22,13 @@ import { loadImages, View } from './render/view.ts'
 import type { Lighting } from './render/terrain.ts'
 import { localizePage, spanish, t } from './locale.ts'
 import { setSitePanel, showPlan, updateSitePanel } from './phasePanel.ts'
+import { cameraDetections } from './render/detections.ts'
 import { CameraPanel } from './cameraPanel.ts'
 import { fleetViewer } from './fleetViewer.ts'
 
 const icons = { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity: InfinityIcon, LayoutGrid, Link2, Route, Square,
-  Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus, ScanEye,
+  Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus, ScanEye, ScanLine,
   RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X }
 function icon(name: keyof typeof icons) {
   return createElement(icons[name], { class: 'lucide', 'aria-hidden': 'true' })
@@ -579,6 +580,10 @@ function readout() {
 }
 
 const mainCount = get('#main-count'), sideCount = get('#side-count')
+function playbackFraction() {
+  return phase === 'running' && sim.ticks > playbackStartTick ? lag / DT : 1
+}
+
 function frame(now: number) {
   if (phase === 'running') {
     lag += Math.max(0, Math.min(0.25, (now - last) / 1000)) * rate
@@ -597,7 +602,7 @@ function frame(now: number) {
   }
   // Pause and single-step show the completed tick. Don't replay that
   // tick backwards while waiting for the first physics step after resume.
-  const fraction = phase === 'running' && sim.ticks > playbackStartTick ? lag / DT : 1
+  const fraction = playbackFraction()
   const {avenue, cross} = sim.visibleCounts(fraction)
   if (mainCount.textContent !== String(avenue)) mainCount.textContent = String(avenue)
   if (sideCount.textContent !== String(cross)) sideCount.textContent = String(cross)
@@ -616,6 +621,7 @@ const api = {
     resetTrial()
   },
   observe: () => sim.observe(),
+  cameraDetections: (junction?: number) => cameraDetections(sim, junction, playbackFraction()),
   metrics: () => sim.metrics(),
   history: panel.history,
   settings: () => ({...sim.settings}),

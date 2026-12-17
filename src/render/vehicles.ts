@@ -1,5 +1,4 @@
-import type { Vehicle } from '../sim/simulation.ts'
-import type { FleetPose } from './fleet/traffic.ts'
+import { turnIndicator, type FleetPose } from './fleet/traffic.ts'
 import { box, glow, surface } from './terrain.ts'
 import type { Context } from './terrain.ts'
 import { onRendererChange, renderFleet } from './fleet/renderer.ts'
@@ -45,14 +44,6 @@ export function drawHeadlights(c: Context, car: FleetPose) {
   c.rotate(angle)
   c.drawImage(beam, model.length / 2 - 0.1, -3, 4.5 + Math.min(10, vehicle.speed), 6)
   c.restore()
-}
-
-export function turnIndicator(v: Vehicle, blink: boolean) {
-  const stop = v.lane.stops[v.next]
-  if (blink && (v.turn || v.clearing || (v.next === v.turnAt && stop && stop.at - v.position < 20))) {
-    return (v.intent ?? v.clearing?.turn)?.side === 'left' ? -1 : 1
-  }
-  return 0
 }
 
 export function drawVehicle(c: Context, car: FleetPose, dark: boolean, blink: boolean) {
