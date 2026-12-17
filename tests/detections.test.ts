@@ -114,3 +114,37 @@ test('replay returns detached per-camera snapshots within the canonical frame at
     assert.deepEqual(sim.metrics(),before)
   }
 })
+
+test('Centro Sur camera 04 drops the hidden Baleno and keeps the partially visible Forte', () => {
+  const sim = new TrafficSimulation(centro,{seed:42})
+  const cam = camerasAt(sim.network,0)[3]
+  const at = (seconds: number, id: number) => {
+    while (sim.time < seconds) sim.step()
+    const poses = cameraTraffic(sim,1)
+    const target = poses.find(p => p.vehicle.id === id)!
+    assert.ok(target)
+    assert.equal(detectVehicles(cam,[target],1).length,1)
+    return detectVehicles(cam,poses,1).some(d => d.vehicleId === id)
+  }
+  assert.equal(at(21,87),false)
+  assert.equal(at(22,87),false)
+  assert.equal(at(24,75),true)
+})
+
+test('corridor handoff waits for the interpolated rear to clear the previous exit', () => {
+  const sim = new TrafficSimulation('central',{seed:42})
+  const cam = camerasAt(sim.network,1)[0]
+  const ids = (f: number) => detectVehicles(cam,cameraTraffic(sim,f),f).map(d => d.vehicleId)
+  while (sim.time < 1.25) sim.step()
+  const before = ids(1)
+  const v = sim.vehicles.find(v => v.id === 58)!
+  const exit = v.passing!.exit
+  assert.ok(!before.includes(v.id))
+  sim.step()
+  assert.equal(v.passing,undefined)
+  const clearance = (exit + v.length/2 - v.previous)/(v.position-v.previous)
+  assert.ok(clearance > 0 && clearance < 1)
+  assert.deepEqual(ids(0),before)
+  assert.ok(!ids(clearance-0.001).includes(v.id))
+  assert.ok(ids(clearance+0.001).includes(v.id))
+})

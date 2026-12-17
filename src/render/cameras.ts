@@ -110,19 +110,12 @@ export function cameraDepth(camera: Camera, pose: FleetPose) {
 export type Pixel = [number, number]
 
 export function project(cam: Camera, x: number, y: number, z = 0): Pixel {
-  const [px, py] = projectDepth(cam, x, y, z)
-  return [px, py]
-}
-
-// The pixel scale is proportional to reciprocal depth, so it can be
-// linearly interpolated across projected triangles.
-export function projectDepth(cam: Camera, x: number, y: number, z: number): [number, number, number] {
   const {focal, sin, cos, height} = cam.lens
   const u = x - cam.x, v = y - cam.y
   const forward = cam.dx * u + cam.dy * v
   const scale = focal / Math.max(0.1, forward * cos + (height - z) * sin)
   return [W / 2 + (cam.dx * v - cam.dy * u) * scale,
-    H / 2 + ((height - z) * cos - forward * sin) * scale, scale]
+    H / 2 + ((height - z) * cos - forward * sin) * scale]
 }
 
 // Intersection of a pixel ray with the road. A scanline has constant depth.

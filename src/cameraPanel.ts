@@ -287,14 +287,17 @@ export class CameraPanel {
     if (sim.ticks === this.lastTick && fraction === this.lastFraction) return
     this.lastTick = sim.ticks
     this.lastFraction = fraction
+    const blink = sim.time % 0.8 < 0.4
     this.road ??= pavement(sim.network, images, mode)
     for (const feed of this.feeds) {
       const {cam, tile, context} = feed
       feed.update(sim.signals[cam.junction], stamp)
-      feed.showDetections(this.detecting ? detectVehicles(cam,traffic,fraction) : undefined)
-      if (tile.hidden) continue
+      if (tile.hidden) {
+        feed.showDetections(this.detecting ? detectVehicles(cam,traffic,fraction,blink) : undefined)
+        continue
+      }
       feed.background ??= cameraScene(sim.network, cam, this.road, images, mode)
-      renderFeed(context, feed.background, cam, traffic, mode, sim.time % 0.8 < 0.4, fraction)
+      feed.showDetections(renderFeed(context, feed.background, cam, traffic, mode, blink, fraction, this.detecting))
     }
   }
 }

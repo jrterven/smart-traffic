@@ -1,3 +1,4 @@
+import { DT } from '../../sim/signals.ts'
 import { coordinates } from '../../sim/network.ts'
 import { vehiclePose } from '../../sim/simulation.ts'
 import type { Vehicle } from '../../sim/simulation.ts'
@@ -32,3 +33,25 @@ export function fleetPose(vehicle: Vehicle, fraction: number) {
 }
 
 export type FleetPose = ReturnType<typeof fleetPose>
+
+export function turnIndicator(v: Vehicle, blink: boolean) {
+  const stop = v.lane.stops[v.next]
+  if (blink && (v.turn || v.clearing || (v.next === v.turnAt && stop && stop.at - v.position < 20))) {
+    return (v.intent ?? v.clearing?.turn)?.side === 'left' ? -1 : 1
+  }
+  return 0
+}
+
+// Use the same steering and indicator geometry for color and visibility.
+export function cameraInstance(pose: FleetPose, fraction: number, blink: boolean) {
+  const {vehicle:v,x,y,angle,model,color} = pose
+  const roll = (v.distance - (1-fraction)*v.speed*DT) / model.radius
+  let steer = 0
+  if (v.turn) {
+    const arc = v.turn.radius*Math.PI/2
+    const distance = v.previous+(v.position-v.previous)*fraction-v.turn.start
+    const amount = Math.max(0,Math.min(1,distance/2,(arc-distance)/2))
+    steer = (v.turn.side==='left' ? -1 : 1)*amount*Math.min(0.49,Math.atan(model.wheelbase/v.turn.radius))
+  }
+  return {model,color,x,y,angle,roll,steer,braking:v.braking,indicator:turnIndicator(v,blink)}
+}

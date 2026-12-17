@@ -13,7 +13,9 @@ function pack(model: Design) {
   return { vertices: new Float32Array(mesh.vertices), faces: new Uint16Array(mesh.indices) }
 }
 const meshes = new Map<Design, ReturnType<typeof pack>>()
-let buffer: Context, pixels: ImageData, depth: Float32Array
+let buffer: Context, pixels: ImageData
+let owners: Uint32Array
+let depth = new Float32Array(0)
 let points = new Float32Array(0)
 
 function shade(rgb: number, intensity: number) {
@@ -21,19 +23,41 @@ function shade(rgb: number, intensity: number) {
     (Math.min(255,((rgb>>8)&255)*intensity)<<8) | Math.min(255,(rgb>>16)*intensity)
 }
 
-export function software(c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens) {
+export function software(c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens, capture = false) {
   const live = camera && 'junction' in camera
   const w = live ? W/2 : c.canvas.width, h = live ? H/2 : c.canvas.height
   if (!buffer || pixels.width!==w || pixels.height!==h) {
     buffer = surface(w,h)
     pixels = buffer.createImageData(w,h)
-    depth = new Float32Array(w*h)
   }
-  const image = new Uint32Array(pixels.data.buffer)
+  // A visible software feed can record IDs while shading. Avoid projecting
+  // every mesh a second time for its overlay.
+  const ids = live && capture ? (owners ??= new Uint32Array(w*h)) : undefined
+  rasterize(new Uint32Array(pixels.data.buffer), w, h, vehicles, camera, mode, ids)
+  buffer.putImageData(pixels,0,0)
+  c.save()
+  c.resetTransform()
+  c.drawImage(buffer.canvas,0,0,c.canvas.width,c.canvas.height)
+  c.restore()
+  return ids
+}
+
+// Use exactly the live software camera's sample positions and depth test.
+// Index zero belongs to the background. Consume before the next camera pass.
+export function rasterizeOwners(vehicles: Instance[], camera: Lens) {
+  owners ??= new Uint32Array(W/2 * H/2)
+  rasterize(owners, W/2, H/2, vehicles, camera, 'owners')
+  return owners
+}
+
+function rasterize(image: Uint32Array, w: number, h: number, vehicles: Instance[],
+    camera: Lens | undefined, mode: Lighting | 'owners', ids?: Uint32Array) {
+  if (depth.length < w*h) depth = new Float32Array(w*h)
   image.fill(0)
-  depth.fill(-Infinity)
+  ids?.fill(0)
+  depth.fill(-Infinity,0,w*h)
   const ambient = mode==='day' ? 1 : mode==='sunset' ? 0.71 : 0.34
-  for (const v of vehicles) {
+  for (const [vehicleIndex,v] of vehicles.entries()) {
     const {model, color, angle, steer = 0} = v
     let mesh = meshes.get(model)
     if (!mesh) { mesh = pack(model); meshes.set(model,mesh) }
@@ -68,36 +92,41 @@ export function software(c: Context, vehicles: Instance[], mode: Lighting, camer
         points[i+2] = z
       }
     }
-    const colors = [color,0x1a2128,0xb7c1c9,0x1a3041,0x3b536b,0x20242b,0x141419,0xa3a6aa,
+    const colors = mode === 'owners' ? undefined : [color,0x1a2128,0xb7c1c9,0x1a3041,0x3b536b,0x20242b,0x141419,0xa3a6aa,
       0xffffed,v.braking ? 0xff2821 : 0x99101c,0xffa621,0xe5e2d4,0x15181b,0xe2e4e1,0,0xffbb44,0x1d2735,0x20232b,0xe11919,
       v.braking ? 0xff2421 : 0x3d0f11,0,0x16d4bc,0xf34d92,0x375fc5,0xffffff,0xffcd29,0xffb63b]
     for (let j=0;j<f.length;j+=3) {
       const a=f[j]*stride, b=f[j+1]*stride, d=f[j+2]*stride
-      const ax=points[a], ay=points[a+1], bx=points[b], by=points[b+1], cx=points[d], cy=points[d+1]
+      // Many small faces of distant vehicles fall between sample columns.
+      const ax=points[a], bx=points[b], cx=points[d]
       const left=Math.max(0,Math.ceil(Math.min(ax,bx,cx))), right=Math.min(w-1,Math.max(ax,bx,cx))
+      if (right<left) continue
+      const ay=points[a+1], by=points[b+1], cy=points[d+1]
       const top=Math.max(0,Math.ceil(Math.min(ay,by,cy))), bottom=Math.min(h-1,Math.max(ay,by,cy))
-      if (right<left || bottom<top) continue
+      if (bottom<top) continue
       const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
       if (Math.abs(area)<0.0001) continue
       const mat=p[a+6]
       if (mat===m.blinker && p[a+1]*v.indicator<=0) continue
-      const lamp = mat===m.headlight || mat===m.blinker || mat===m.brake || mat===m.tail || mat===m.display
-      let light=ambient*(0.47+Math.abs(p[a+5])*0.53+Math.abs(p[a+3])*0.18)
-      if (mat===m.rim) light *= 0.74+0.6*Math.cos(38*p[a+7]+6*v.roll)
-      const paint = shade(colors[mat],lamp ? 1 : light)
+      let paint = vehicleIndex+1
+      if (colors) {
+        const lamp = mat===m.headlight || mat===m.blinker || mat===m.brake || mat===m.tail || mat===m.display
+        let light=ambient*(0.47+Math.abs(p[a+5])*0.53+Math.abs(p[a+3])*0.18)
+        if (mat===m.rim) light *= 0.74+0.6*Math.cos(38*p[a+7]+6*v.roll)
+        paint = shade(colors[mat],lamp ? 1 : light)
+      }
       for(let y=top;y<=bottom;y++) for(let x=left;x<=right;x++) {
         const s=((x-ax)*(cy-ay)-(y-ay)*(cx-ax))/area
         const t=((y-ay)*(bx-ax)-(x-ax)*(by-ay))/area
         if(s<0 || t<0 || s+t>1) continue
         const z=(1-s-t)*points[a+2]+s*points[b+2]+t*points[d+2]
         const index=y*w+x
-        if(z>depth[index]) { depth[index]=z; image[index]=paint }
+        if(z>depth[index]) {
+          depth[index]=z
+          image[index]=paint
+          if (ids) ids[index]=vehicleIndex+1
+        }
       }
     }
   }
-  buffer.putImageData(pixels,0,0)
-  c.save()
-  c.resetTransform()
-  c.drawImage(buffer.canvas,0,0,c.canvas.width,c.canvas.height)
-  c.restore()
 }

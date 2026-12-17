@@ -46,7 +46,9 @@ For headless experiments, import `cameraDetections` from [src/render/detections.
 | `vehicleId`, `kind`, `laneId`, `speed` | Vehicle ID within a run, simulation class, current lane ID and speed in m/s |
 | `box` | Visible bounds in canonical pixels, with `x` and `y` from the upper left, plus `width` and `height` |
 
-An incoming lane must lead to this signal next. Stopped vehicles and intended turns qualify until their front bumper reaches the stop bar. A separate depth pass projects simplified vehicle bodies and cabins using the camera lens. All vehicles can block the view, including cross traffic. A detection requires at least four visible samples in the 640 × 360 buffer. At occlusion boundaries the bounds can differ slightly from the detailed meshes. These synthetic observations do not account for weather, recognition errors or roadside obstructions. A zero count only describes the visible approach.
+An incoming lane must lead to this signal next. Stopped vehicles and intended turns qualify until their front bumper reaches the stop bar. On a corridor the rear bumper must clear the previous junction before the next camera counts the arrival. Both checks use the interpolated vehicle position. All vehicles can block the view, including cross traffic.
+
+The detector projects the full vehicle meshes and requires at least four visible samples in a 640 × 360 depth buffer. Software cameras record the winning vehicle at each pixel while rendering. WebGL and headless runs use the same software sampling grid for reproducible counts. Antialiasing and resolution can affect which edges appear in the WebGL image. These synthetic observations do not account for weather, recognition errors or roadside obstructions. A zero count only describes the visible approach.
 
 ## Controller contract
 
