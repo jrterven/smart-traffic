@@ -203,6 +203,10 @@ const messages: Record<string, string> = {
   'Preset green times for each street': 'Cada calle tiene un tiempo de verde fijo',
   'Green wave': 'Onda verde',
   'Offset signals for eastbound traffic': 'Coordina los semáforos hacia el este',
+  'Camera counts': 'Por cámaras',
+  'End an empty green when another approach has a stopped vehicle': 'Cambia si el verde está vacío y hay vehículos detenidos en rojo',
+  'After 5 s, checks every 0.5 s for an empty green and a queue at red. Works with cameras closed. Use Compare to test against fixed time.':
+    'Tras 5 s, revisa cada 0.5 s si el acceso en verde está vacío y hay fila en rojo. Funciona con las cámaras cerradas. Usa Comparar para probarlo frente a tiempos fijos.',
   'Vehicle actuated': 'Por demanda',
   'Switch based on approaching vehicles': 'Ajusta las fases según los vehículos que se acercan',
   'Custom controller': 'Control personalizado',

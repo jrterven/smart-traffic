@@ -1,7 +1,7 @@
 import { ArrowUp, ChevronDown, ChevronUp, CornerUpLeft, CornerUpRight, createElement } from 'lucide'
 import type { ScenarioId } from './sim/network.ts'
 import type { SiteId } from './sim/queretaro.ts'
-import type { Policy } from './sim/backtest.ts'
+import { usesGreenLimit, type Policy } from './sim/backtest.ts'
 import { ALL_RED, greenTime } from './sim/signals.ts'
 import { scheduledPhases } from './sim/phases.ts'
 import type { JunctionState, Lamp } from './sim/signals.ts'
@@ -87,7 +87,7 @@ export function showPlan(sim: TrafficSimulation, policy: Policy, locked: boolean
   const plan = custom?.phases ?? sim.network.plan
   const site = scenario.site!
   get('plan-site').textContent = scenario.name + (custom ? ' · ' + t('Custom plan') : '')
-  const timed = policy === 'fixed' || policy === 'actuated'
+  const timed = policy === 'fixed' || usesGreenLimit(policy)
   get('plan-actions').hidden = locked || !timed
   get('default-phases').hidden = !custom
   get('edit-phases').hidden = false

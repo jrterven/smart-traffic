@@ -82,7 +82,7 @@ input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px #61e8b71a 
 .field:hover, .field[aria-expanded=true], .action:hover { background: #2a2d33; border-color: #51545a }
 .field svg, .footer svg, .action svg { color: #b6bbc4; width: 16px; height: 16px }
 .field svg:last-child { margin-left: auto }
-#custom-info { margin: 0; line-height: 1.6; font-size: 13px; color: var(--muted) }
+#custom-info, #camera-info { margin: 0; line-height: 1.6; font-size: 13px; color: var(--muted) }
 .period { display: flex; padding: 4px; border-radius: 10px; background: #0f1114; gap: 2px }
 .period button { flex: 1; height: 40px; font-size: 12px; color: var(--muted); gap: 6px; border: 1px solid transparent; border-radius: 7px }
 .period button svg { width: 16px; height: 16px }

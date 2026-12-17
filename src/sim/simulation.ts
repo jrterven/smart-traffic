@@ -106,12 +106,20 @@ export function vehiclePose(v: Vehicle, fraction = 1) {
   return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x)}
 }
 
+// Controllers that read simulated sensors need the specific trial being
+// evaluated. Keep the public single-argument callback contract unchanged.
+export type ControllerSource = Controller | {forSimulation: (sim: TrafficSimulation) => Controller}
+
 export class TrafficSimulation {
   readonly scenario: ScenarioId
   private readonly baseline: Settings
   network: Network
   settings: Settings
-  controller: Controller
+  private activeController: Controller = fixed
+  get controller(): Controller { return this.activeController }
+  set controller(source: ControllerSource) {
+    this.activeController = typeof source === 'function' ? source : source.forSimulation(this)
+  }
   vehicles: Vehicle[] = []
   signals: Signal[] = []
   completed = 0
@@ -130,7 +138,7 @@ export class TrafficSimulation {
   private sources: Source[] = []
   private groups: Vehicle[][] = []
 
-  constructor(id: ScenarioId = 'central', settings: Partial<Settings> = {}, controller: Controller = fixed) {
+  constructor(id: ScenarioId = 'central', settings: Partial<Settings> = {}, controller: ControllerSource = fixed) {
     this.scenario = id
     this.network = network(id)
     this.baseline = defaultsFor(id)

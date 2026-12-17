@@ -34,7 +34,7 @@ console.table(frames.map(({camera, street, from, count}) => ({camera, street, fr
 console.table(frames.flatMap(f => f.detections.map(d => ({camera: f.camera, ...d, ...d.box}))))
 ```
 
-For headless experiments, import `cameraDetections` from [src/render/detections.ts](../src/render/detections.ts) and call `cameraDetections(sim, 0)` after a step. Both APIs return independent snapshots and work without a canvas. The browser uses the same interpolation as playback. Detection overlays leave the camera canvas unchanged. Signal timing, controller inputs and cumulative throughput statistics are independent of these observations.
+For headless experiments, import `cameraDetections` from [src/render/detections.ts](../src/render/detections.ts) and call `cameraDetections(sim, 0)` after a step. Both APIs return independent snapshots and work without a canvas. The browser uses the same interpolation as playback. Detection overlays leave the camera canvas unchanged. Opening the feeds, toggling overlays and reading detections have no effect on signal timing or trial metrics.
 
 | Field | Meaning |
 | --- | --- |
@@ -49,6 +49,15 @@ For headless experiments, import `cameraDetections` from [src/render/detections.
 An incoming lane must lead to this signal next. Stopped vehicles and intended turns qualify until their front bumper reaches the stop bar. On a corridor the rear bumper must clear the previous junction before the next camera counts the arrival. Both checks use the interpolated vehicle position. All vehicles can block the view, including cross traffic.
 
 The detector projects the full vehicle meshes and requires at least four visible samples in a 640 × 360 depth buffer. Software cameras record the winning vehicle at each pixel while rendering. WebGL and headless runs use the same software sampling grid for reproducible counts. Antialiasing and resolution can affect which edges appear in the WebGL image. These synthetic observations do not account for weather, recognition errors or roadside obstructions. A zero count only describes the visible approach.
+
+## Camera count controller
+
+Select **Camera counts** or set `controller=camera` in a replay URL. For a headless run, pass `controllers.camera` from [backtest.ts](../src/sim/backtest.ts) as the third argument to `new TrafficSimulation(scenario, settings, controllers.camera)`. Each trial binds its own [camera controller](../src/sim/cameraControl.ts) to its junctions. It samples the latest completed physics tick with the same visibility test as the feeds. Browser interpolation, playback speed and panel visibility do not enter the decision.
+
+- Starting at five seconds of green, check every ten ticks (0.5 s). Combine all cameras served by the active phase. An opposite direction on the same street can have its own red light.
+- Before the configured green duration, request `'next'` only if every served camera is empty and a red approach sees at least one vehicle moving below 0.5 m/s. A moving arrival on green keeps the phase active.
+- At or after that duration, any visible arrival on red can request a change. A camera shared with a red turn arrow cannot infer turn intent, so a stopped vehicle on that approach can also request a change at this point. With no competing demand, keep green and continue sampling.
+- Advance one phase at a time, preserving the configured order, protected turns, yellow and all-red clearance. The next phase can be empty and still receives its minimum green.
 
 ## Controller contract
 
@@ -123,7 +132,7 @@ Each lane has a seeded random stream. Every candidate draws its type, paint, spe
 
 On eligible lanes, `turns` is the percentage of vehicles turning right from the outside lane and `leftTurns` controls left turns from the inner lane. Both default to 25%. The south approach at Zaragoza × Luis Pasteur must turn, so the remaining share there turns right. Arrival checksums include the chosen maneuver.
 
-An optional `schedule` in settings or the URL lists one-based default phase IDs and green seconds in order. For example, `schedule=2-18_1-37_3-26_4-18` at Cerro Blanco serves phase 2 for 18 seconds, then 1 for 37, 3 for 26 and 4 for 18. Each phase must occur exactly once and durations must be integers from 5 to 180. Invalid URLs fall back to the site plan. The engine rejects invalid explicit schedules. Customized trials retain the active movement and elapsed time from warmup. Fixed and actuated policies read the green overrides. Other policies receive the reordered groups and choose when to advance.
+An optional `schedule` in settings or the URL lists one-based default phase IDs and green seconds in order. For example, `schedule=2-18_1-37_3-26_4-18` at Cerro Blanco serves phase 2 for 18 seconds, then 1 for 37, 3 for 26 and 4 for 18. Each phase must occur exactly once and durations must be integers from 5 to 180. Invalid URLs fall back to the site plan. The engine rejects invalid explicit schedules. Customized trials retain the active movement and elapsed time from warmup. Fixed time uses the green overrides as durations. Camera counts and vehicle actuation use them as limits when other approaches have demand. Other policies receive the reordered groups and choose when to advance.
 
 ## Reproduce a comparison
 

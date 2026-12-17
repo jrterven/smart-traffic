@@ -126,7 +126,7 @@ test('every protected turn has a single green approach, a connecting lane and a 
   }
 })
 
-for (const policy of ['fixed', 'actuated', 'wait', 'custom'] as const) {
+for (const policy of ['fixed', 'camera', 'actuated', 'wait', 'custom'] as const) {
   test('Cerro Blanco / ' + policy + ' serves one approach and clears long turns before switching', () => {
     const sim = new TrafficSimulation(centroSur, {
       seed: 17, density: 95, heavy: 90, turns: 90, leftTurns: 100, avenueGreen: 8, crossGreen: 8,

@@ -1,4 +1,4 @@
-import { comparableRuns, compare, planKey, sameDemand } from './sim/backtest.ts'
+import { comparableRuns, compare, planKey, sameDemand, usesGreenLimit } from './sim/backtest.ts'
 import type { CustomPolicy, Result } from './sim/backtest.ts'
 import { scenarios } from './sim/network.ts'
 import { comparisonCSV } from './sim/export.ts'
@@ -85,7 +85,7 @@ function render(run: Result) {
   const extraGreen = !legacy && plan.some(p => p.extension)
   const times = (entry: Result) => {
     const {schedule, avenueGreen, crossGreen, turnGreen, yellow} = entry.settings
-    const timed = entry.policy === 'fixed' || entry.policy === 'actuated' || entry.policy === 'wave'
+    const timed = entry.policy === 'fixed' || usesGreenLimit(entry.policy) || entry.policy === 'wave'
     const custom = schedule && scheduledPhases(schedule, plan)
     if (custom) {
       const groups = custom.order.map((id, i) => 'P' + id + (timed ? ' ' + custom.phases[i].seconds + 's' : ''))

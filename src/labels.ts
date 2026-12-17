@@ -4,6 +4,7 @@ import { t } from './locale.ts'
 
 export const policies = {
   fixed: ['Fixed time', 'Preset green times for each street'],
+  camera: ['Camera counts', 'End an empty green when another approach has a stopped vehicle'],
   actuated: ['Vehicle actuated', 'Switch based on approaching vehicles'],
   wait: ['Wait priority', 'Serve accumulated waiting time, with a 35 s limit under competing demand'],
   wave: ['Green wave', 'Offset signals for eastbound traffic'],

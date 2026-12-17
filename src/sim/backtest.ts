@@ -1,3 +1,4 @@
+import { cameraController } from './cameraControl.ts'
 import { custom } from './custom.ts'
 import type { ScenarioId } from './network.ts'
 import { scenarios } from './network.ts'
@@ -6,7 +7,7 @@ import type { Controller } from './signals.ts'
 import { TrafficSimulation } from './simulation.ts'
 import type { Settings } from './simulation.ts'
 
-export const controllers = { fixed, actuated, wait: waitPriority, wave, custom }
+export const controllers = { fixed, camera: {forSimulation: cameraController}, actuated, wait: waitPriority, wave, custom }
 export type Policy = keyof typeof controllers
 export type Metrics = ReturnType<TrafficSimulation['metrics']>
 export interface Result {
@@ -16,6 +17,10 @@ export interface Result {
   settings: Settings
   metrics: Metrics
   stopped: boolean
+}
+
+export function usesGreenLimit(policy: Policy) {
+  return policy === 'camera' || policy === 'actuated'
 }
 
 export function availablePolicies(scenario: ScenarioId) {
@@ -83,7 +88,10 @@ export function* compare(scenario: ScenarioId, settings: Settings, seconds: numb
     const extension = policy === 'custom' ? registered : undefined
     const sim = new TrafficSimulation(scenario, settings, extension?.fn ?? controllers[policy])
     extension?.reset?.()
-    while (!advanceTrial(sim, end, HZ * 15)) {
+    // Mesh visibility is costlier than the lane sensors. Keep cancellation
+    // responsive on a four-junction corridor while sampling all approaches.
+    const chunk = HZ * (policy === 'camera' ? 2 : 15)
+    while (!advanceTrial(sim, end, chunk)) {
       yield (index + sim.ticks / end) / policies.length
     }
     const run = result(sim, policy, false, extension?.name)

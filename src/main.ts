@@ -10,7 +10,7 @@ import { loadPhoto } from './render/site.ts'
 import type { ScenarioId } from './sim/network.ts'
 import { DT, HZ, light } from './sim/signals.ts'
 import type { Controller } from './sim/signals.ts'
-import { advanceTrial, controllers, durationTicks, result } from './sim/backtest.ts'
+import { advanceTrial, controllers, durationTicks, result, usesGreenLimit } from './sim/backtest.ts'
 import type { Policy, CustomPolicy, Result } from './sim/backtest.ts'
 import { trafficModels } from './sim/demand.ts'
 import { csvRow } from './sim/export.ts'
@@ -91,7 +91,7 @@ function updateSlider(name: SliderKey) {
   const street = name === 'avenueGreen' ? site?.avenue : name === 'crossGreen' ? site?.cross : undefined
   const caption = street ? (spanish ? 'Verde en ' + street.name : street.name + ' green')
     : t(name === 'leftTurns' && site?.northEntryOnly ? 'Left turns from south Pasteur' : label)
-  get('label[for=' + name + ']').textContent = policy === 'actuated' && name.endsWith('Green')
+  get('label[for=' + name + ']').textContent = usesGreenLimit(policy) && name.endsWith('Green')
     ? (spanish ? caption.replace('Verde', 'Verde máx.') : 'Max. ' + (street ? caption : caption.toLowerCase())) : caption
 }
 for (const field of all('[data-slider]')) {
@@ -147,6 +147,8 @@ function selectOption(parent: string, id: string) {
 function pickPolicy(key: Policy) {
   policy = key
   sim.controller = key === 'custom' && userPolicy ? userPolicy.fn : controllers[key]
+  get('#camera-info').hidden = key !== 'camera'
+  get('#algorithm svg:first-child').replaceWith(icon(key === 'camera' ? 'Cctv' : 'Timer'))
   get('#algorithm span').textContent = t(policies[key][0])
   selectOption('#policies', key)
   updateSlider('avenueGreen')
