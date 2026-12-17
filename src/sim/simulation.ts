@@ -1,6 +1,6 @@
 import { coordinates, network, scenarios } from './network.ts'
 import type { Approach, Lane, Network, ScenarioId, Stop, Turn } from './network.ts'
-import { advance, currentPhase, DT, fixed, HZ, light, phaseIndex } from './signals.ts'
+import { advance, currentPhase, DT, fixed, fixedFlashTicks, HZ, light, MIN_GREEN, phaseIndex } from './signals.ts'
 import type { Action, Controller, Detector, JunctionState, Signal, Timings } from './signals.ts'
 import { scheduledPhases, serves } from './phases.ts'
 import { randomStream } from './random.ts'
@@ -23,12 +23,12 @@ export interface Settings extends Timings {
 export const defaults: Settings = {
   density: 60, speedLimit: 50, sideDemand: 55, heavy: 12, headway: 1.4,
   turns: 25, leftTurns: 25, variation: 12, seed: 42, model: 'urban',
-  avenueGreen: 26, crossGreen: 18, turnGreen: 10, yellow: 3,
+  avenueGreen: 26, crossGreen: 18, turnGreen: 10, flashingGreen: 0, yellow: 3,
 }
 
 export function defaultsFor(id: ScenarioId): Settings {
   const {limit, site} = scenarios[id]
-  return {...defaults, speedLimit: limit, ...site?.timing}
+  return {...defaults, speedLimit: limit, flashingGreen: site ? 2 : 0, ...site?.timing}
 }
 
 export const models = {
@@ -119,6 +119,12 @@ export class TrafficSimulation {
   get controller(): Controller { return this.activeController }
   set controller(source: ControllerSource) {
     this.activeController = typeof source === 'function' ? source : source.forSimulation(this)
+    if (this.tick === 0) this.previewWarning()
+  }
+  private previewWarning() {
+    for (const signal of this.signals) {
+      signal.flashTicks = this.controller === fixed ? fixedFlashTicks(signal,this.settings) : 0
+    }
   }
   vehicles: Vehicle[] = []
   signals: Signal[] = []
@@ -152,6 +158,11 @@ export class TrafficSimulation {
 
   // Warm up with the same fixed plan for every policy. Trial metrics start at t=0.
   reset(seed = this.settings.seed, warmup = 48) {
+    const {flashingGreen} = this.settings
+    if (!Number.isInteger(flashingGreen) || flashingGreen < 0 || flashingGreen > MIN_GREEN) {
+      throw new RangeError('Flashing green must be an integer from 0 to ' + MIN_GREEN)
+    }
+    if (!this.network.scenario.site) this.settings.flashingGreen = 0
     if (!Number.isFinite(warmup) || !Number.isInteger(seed)) throw new RangeError('Invalid warmup or seed')
     if (!trafficModels.includes(this.settings.model)) throw new RangeError('Unknown traffic model')
     this.settings.seed = seed
@@ -185,6 +196,7 @@ export class TrafficSimulation {
       signal.plan = schedule.phases
       signal.axis = schedule.phases[signal.index].axis
     }
+    this.previewWarning()
     this.completed = 0
     this.admitted = 0
     this.blocked = 0
@@ -194,18 +206,19 @@ export class TrafficSimulation {
   }
 
   observe(): JunctionState[] {
-    const { avenueGreen, crossGreen, turnGreen, yellow, speedLimit } = this.settings
+    const { avenueGreen, crossGreen, turnGreen, flashingGreen, yellow, speedLimit } = this.settings
     const states: JunctionState[] = this.network.junctions.map(({ id, x }) => {
       const signal = this.signals[id]
       const { axis, stage, ticks } = signal
       return { id, x, time: this.time, axis, stage, elapsed: ticks / HZ,
+        flashingRemaining: (signal.flashTicks ?? 0) / HZ,
         phaseIndex: phaseIndex(signal), phases: (signal.plan ?? this.network.plan).map(p => ({...p})),
         approaches: this.network.approaches.map(a => ({...a, ...detector(),
           lamp: light(signal, a.axis, a.dir),
           leftLamp: a.left ? light(signal, a.axis, a.dir, true) : undefined})),
         served: detector(), waiting: detector(),
         avenue: detector(), cross: detector(), occupied: false,
-        timing: { avenueGreen, crossGreen, turnGreen, yellow }, speedLimit }
+        timing: { avenueGreen, crossGreen, turnGreen, flashingGreen, yellow }, speedLimit }
     })
     for (const v of this.vehicles) {
       if (v.clearing) states[v.clearing.id].occupied = true
@@ -273,7 +286,13 @@ export class TrafficSimulation {
     const requests = states.map((state, i) => this.tick < 0 ? fixed({...state, timing}) : actions?.[i] ?? this.controller(state))
     if (requests.some(a => a !== 'avenue' && a !== 'cross' && a !== 'next')) throw new TypeError('Expected avenue, cross or next.')
     this.frameEntries.length = 0
-    this.signals.forEach((s, i) => advance(s, requests[i], timing, occupied[i]))
+    this.signals.forEach((s, i) => {
+      // A first-tick override replaces the fixed preview. Once playback has
+      // advanced, even an explicit hold must respect a committed warning.
+      if (this.tick === 0 && actions?.[i] !== undefined) s.flashTicks = 0
+      advance(s, requests[i], timing, occupied[i],
+        this.tick < 0 || (this.controller === fixed && actions?.[i] === undefined))
+    })
     for (const group of this.groups) group.length = 0
     for (const v of this.vehicles) this.groups[v.lane.id].push(v)
     for (const group of this.groups) group.sort((a, b) => b.position - a.position)

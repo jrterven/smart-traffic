@@ -10,6 +10,10 @@ Photo © Luis Sierra via [OpenAerialMap](https://api.openaerialmap.org/meta/69af
 
 ## Explore Querétaro
 
+**Signal control → Flashing green** sets the warning at all ten Querétaro sites (0–5 seconds, default 2). Set it to 0 to disable it. The overhead lamps and green turn arrows flash in sync with camera badges and the camera selector. The warning follows simulation time, including pause and playback speed. Test corridors keep steady green.
+
+At Cerro Blanco, fixed time gives 15 seconds of steady green, 2 seconds of flashing green, then 3 seconds of yellow. Demand-driven and custom controllers start the warning once a change request is accepted. Yellow follows the warning even if new arrivals appear. Use the same warning duration when comparing controllers. Complete replay links saved before this setting existed retain 0 seconds. Short site links use the current defaults.
+
 Open the location menu beside **Smart Traffic**. Choose a crossing, click its center to inspect each incoming direction, then open **Aerial photo** to compare the simulated junction with the source photograph. The dialog includes the acquisition date, attribution and a Google Maps link. Copy the page URL to share the location and language. Changing languages restarts the simulation.
 
 Try [Cerro Blanco × Fray Luis de León](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis) for one approach at a time with turn arrows. Select **Phases → Edit order and times** to test a measured sequence. The simulator retains the traffic and active movement from a common 48-second warmup, so the clock can start mid-cycle. Click the phase indicator to see queues and permissions by origin. **Results** breaks down movements into left, through and right.
@@ -58,13 +62,13 @@ WebGL 2 renders wheel motion, steering, reflections, shadows and lights. If WebG
 
 ## Backtest a controller
 
-1. Open the [five-minute test at Constituyentes and Luis Pasteur](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35). It uses Poisson arrivals, seed 42 and 35% demand.
+1. Open the [five-minute test at Constituyentes and Luis Pasteur](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35&flashingGreen=0). It uses Poisson arrivals, seed 42 and 35% demand with flashing disabled to reproduce the original example.
 2. Click **Start** to watch it. Pause, step one simulated second or speed up to **20×**. A timed run ends automatically. Choose **∞** for an open-ended run. **Stop** saves the exact elapsed interval in either mode.
 3. Click **Compare** in the controls or in a saved result to test every applicable controller against the same arrivals without waiting for playback. A manually stopped test uses its actual elapsed time.
 4. Select a row in **Results** for road counts and run details. **Use settings** restores a run for editing. **Replay link** opens the same configuration, including the elapsed duration, for a bundled controller.
 5. **Export CSV** saves the comparison. **Time series** exports the current visual run, including its final partial second. The last 50 summaries stay in local browser storage when available.
 
-[![Comparison of vehicle counts by street, blocked arrivals and stopped time](docs/backtest.webp)](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35)
+[![Comparison of vehicle counts by street, blocked arrivals and stopped time](docs/backtest.webp)](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35&flashingGreen=0)
 
 The example passes 326 unique vehicles with both fixed timing and vehicle actuation, including 227 on Constituyentes and 99 on Luis Pasteur. Wait priority passes 311 and blocks 46 attempted arrivals, five fewer blocked than fixed timing. These are simulation results from one seed. Check each street, delay and blocked demand across multiple seeds before drawing conclusions. The background uses the same credited imagery as the main preview.
 
@@ -72,14 +76,14 @@ The example passes 326 unique vehicles with both fixed timing and vehicle actuat
 
 Open the [Centro Sur trial](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&controller=camera&model=urban&seed=42&density=20&seconds=300) and press **Compare**. The first two rows use the same arrival stream and signal plan. Each Δ compares against fixed timing for that plan. Choose a specific run under **Reference for Δ** to compare across plans. Select either row to inspect the approaches or replay it. To watch the decisions, choose **Camera counts** under **Signal control**, turn on **Detections** and press **Start**. The controller also works with the feeds closed. Click **Help** beside **Camera counts** for the decision rules, current yellow duration and a worked example. Opening the guide leaves playback unchanged.
 
-After five seconds of green, the controller checks every half second. If all green approaches are empty and a red approach has a visible stopped vehicle, it requests the next phase. The green limits apply when there is competing demand. With no one else waiting or approaching on red, green can continue past the configured time. The signal keeps its usual order, yellow and clearance intervals. See the [decision rules](docs/controllers.md#camera-count-controller).
+After five seconds of green, the controller checks every half second. If all green approaches are empty and a red approach has a visible stopped vehicle, it requests the next phase. With competing demand, Camera counts and Vehicle actuated use the configured seconds as a change request threshold. A request at 17 s with 2 s of flashing starts yellow at 19 s. With no one else waiting or approaching on red, green can continue past the configured time. The signal keeps its usual order, yellow and clearance intervals. See the [decision rules](docs/controllers.md#camera-count-controller).
 
 Run the same five-minute experiment from the terminal with `node examples/compare.ts cerro-blanco-fray-luis --seed 42 --density 20 --seconds 300`. Seed 42 with the urban model gives the following simulated counts.
 
 | Demand | Fixed time | Camera counts | Difference |
 | --- | ---: | ---: | ---: |
-| 20% | 133 | 140 | +7 |
-| 60% | 188 | 188 | 0 |
+| 20% | 133 | 141 | +8 |
+| 60% | 188 | 189 | +1 |
 
 See [traffic models, counting rules and CSV fields](docs/controllers.md#traffic-models) for the experimental protocol.
 

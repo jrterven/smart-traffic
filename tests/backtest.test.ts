@@ -132,7 +132,7 @@ test('replay links preserve traffic, policy and manually stopped times', async (
   assert.deepEqual(readPreset(url.searchParams, 'market'), {settings, policy: 'wave', seconds: 783.15})
   assert.equal(url.searchParams.get('lang'), 'es')
   const bad = readPreset(new URLSearchParams('model=other&seed=-1&density=101&seconds=NaN&controller=wave'), 'constituyentes-pasteur')
-  assert.deepEqual(bad, {settings: defaults, policy: 'fixed', seconds: 300})
+  assert.deepEqual(bad, {settings: {...defaults,flashingGreen:2}, policy: 'fixed', seconds: 300})
 })
 
 test('fixed baselines stay paired after another timing plan is saved or selected', () => {
@@ -161,7 +161,7 @@ test('fixed baselines stay paired after another timing plan is saved or selected
 
 test('saving unchanged phases keeps the fixed reference and deduplicates matching runs', () => {
   const site = 'cerro-blanco-fray-luis'
-  const settings = {density:20,seed:42}
+  const settings = {density:20,seed:42,flashingGreen:0}
   function trial(policy: 'fixed' | 'camera', schedule?: string) {
     const sim = new TrafficSimulation(site,{...settings,schedule},controllers[policy])
     advanceTrial(sim,50 * HZ,50 * HZ)

@@ -52,7 +52,7 @@ const messages: Record<string, string> = {
   'Event traffic': 'Salida de evento',
   'Side street demand triples from 30 to 90 s every 3 minutes': 'La demanda transversal se triplica del segundo 30 al 90 cada 3 minutos',
   'Wait priority': 'Prioridad por espera',
-  'Serve accumulated waiting time, with a 35 s limit under competing demand': 'Atiende la espera acumulada, con un límite de 35 s si hay demanda en ambas vías',
+  'Prioritize accumulated wait and request a change after 35 s with competing demand': 'Prioriza la espera acumulada y solicita el cambio a los 35 s si hay demanda en ambas vías',
   'Queue example': 'Ejemplo por filas',
   'Side streets': 'Transversales',
   'These settings apply to the entire run, including its initial traffic.': 'Estos ajustes se aplican a toda la prueba, incluido el tráfico inicial.',
@@ -81,8 +81,8 @@ const messages: Record<string, string> = {
   'Fixed time for each matching plan': 'Tiempos fijos de cada plan',
   'N/A': 'N/D',
   'N/A means there is no fixed run for that plan.': 'N/D indica que falta la prueba de tiempos fijos para ese plan.',
-  'Maximum green with demand on red': 'Verde máximo con demanda en rojo',
-  'Green limits / yellow': 'Límites de verde / amarillo',
+  'Change threshold with demand on red': 'Umbral de cambio con demanda en rojo',
+  'Change thresholds / yellow': 'Umbrales de cambio / amarillo',
   'Vehicles by road': 'Vehículos por vialidad',
   'Unique': 'Únicos',
   'Blocked': 'Bloqueados',
@@ -193,7 +193,11 @@ const messages: Record<string, string> = {
     'Plan estimado · Se alternan las dos vialidades. Falta confirmar la secuencia de este cruce.',
   'Green': 'Verde',
   'Green time per phase.': 'Se muestra el tiempo de verde por fase.',
-  'Green limits apply when another movement needs service.': 'El verde máximo solo se aplica si hay demanda en rojo.',
+  'Change threshold': 'Umbral de cambio',
+  'Set change thresholds before flashing (5–180 s). Closing discards edits.':
+    'Ajusta los umbrales de cambio antes del parpadeo (5–180 s). Al cerrar se descartan los cambios.',
+  'With demand on red, these thresholds trigger a change request before flashing.':
+    'Si hay demanda en rojo, estos umbrales activan la solicitud de cambio antes del parpadeo.',
   'Adaptive': 'Variable',
   'All red until clear': 'Todo en rojo hasta liberar el cruce',
   'Previous simulation version': 'Versión anterior del simulador',
@@ -214,12 +218,10 @@ const messages: Record<string, string> = {
   'Check interval': 'Revisión cada',
   'When does green end early?': '¿Cuándo se acorta el verde?',
   'After the minimum, every approach with a green light must be empty and at least one vehicle must be visibly stopped at red. A vehicle counts as stopped below 0.5 m/s.':
-    'Tras el verde mínimo, cambia a amarillo si todos los accesos en verde están vacíos y se ve al menos un vehículo detenido en rojo. Cuenta como detenido si avanza a menos de 0.5 m/s.',
-  'At Cerro Blanco, suppose green is set to 17 s. At 8 s, the last car clears the stop line and three cars are waiting at red. Yellow starts 9 s early.':
-    'Ejemplo en Cerro Blanco con 17 s de verde. A los 8 s pasa el último auto y hay tres detenidos en rojo. El amarillo empieza 9 s antes.',
-  'What happens at the green limit?': '¿Qué pasa al llegar al límite de verde?',
-  'At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.':
-    'Un vehículo visible en rojo activa el cambio aunque siga en movimiento y aún haya tráfico en verde. Si nadie más necesita pasar, se mantiene el verde. Si el acceso tiene verde y la flecha izquierda está en rojo, solo cuentan los vehículos detenidos en carriles que permiten esa vuelta. La cámara no sabe quién va a girar.',
+    'Tras el verde mínimo, solicita el cambio si todos los accesos en verde están vacíos y se ve al menos un vehículo detenido en rojo. Cuenta como detenido si avanza a menos de 0.5 m/s.',
+  'What happens at the change threshold?': '¿Qué pasa al llegar al umbral de cambio?',
+  'At the threshold, any visible arrival on red triggers a change request, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.':
+    'Un vehículo visible en rojo activa la solicitud de cambio aunque siga en movimiento y aún haya tráfico en verde. Si nadie más necesita pasar, se mantiene el verde. Si el acceso tiene verde y la flecha izquierda está en rojo, solo cuentan los vehículos detenidos en carriles que permiten esa vuelta. La cámara no sabe quién va a girar.',
   'Which direction goes next?': '¿Qué sentido sigue?',
   'After yellow, all lights stay red for at least one second and until the junction is clear. The next phase follows the configured order, including protected turns. Even an empty phase gets its minimum green.':
     'Tras el amarillo, todos los semáforos quedan en rojo al menos un segundo y hasta que se despeje el cruce. Se respetan el orden de las fases y las vueltas protegidas. Incluso una fase vacía recibe su verde mínimo.',
@@ -236,6 +238,11 @@ const messages: Record<string, string> = {
   'Avenue green': 'Verde en avenida',
   'Cross street green': 'Verde en calle transversal',
   'Yellow light': 'Luz amarilla',
+  'Flashing green': 'Verde parpadeante',
+  'Green goes directly to yellow.': 'El verde pasa directamente a amarillo.',
+  'Included in the green time. Set to 0 to disable.': 'Se incluye en el tiempo de verde. Pon 0 para desactivarlo.',
+  'Flashing adds to green time after a change request. Yellow follows. Set to 0 to disable.':
+    'El parpadeo se suma al tiempo de verde tras solicitar el cambio. Después viene el amarillo. Pon 0 para desactivarlo.',
   'Time of day': 'Iluminación',
   'Day': 'Día',
   'Dusk': 'Ocaso',

@@ -6,6 +6,7 @@ import { scenarios } from './sim/network.ts'
 import type { ScenarioId } from './sim/network.ts'
 import { scheduledPhases, sitePlans } from './sim/phases.ts'
 import type { SiteId } from './sim/queretaro.ts'
+import { MIN_GREEN } from './sim/signals.ts'
 import { defaults, defaultsFor } from './sim/simulation.ts'
 import type { Settings } from './sim/simulation.ts'
 
@@ -16,6 +17,7 @@ export const sliders = {
   avenueGreen: ['Avenue green', 6, 70, 1, ' s'],
   crossGreen: ['Cross street green', 6, 70, 1, ' s'],
   turnGreen: ['Green with turn arrow', 5, 60, 1, ' s'],
+  flashingGreen: ['Flashing green', 0, MIN_GREEN, 1, ' s'],
   yellow: ['Yellow light', 2, 6, 1, ' s'],
   heavy: ['Buses and trucks', 0, 100, 1, '%'],
   turns: ['Right turns from curb lane', 0, 100, 1, '%'],
@@ -28,11 +30,18 @@ export type SliderKey = keyof typeof sliders
 
 const keys = Object.keys(sliders) as SliderKey[]
 
+// The old share dialog serialized all these fields. Keep the list fixed so
+// adding a slider won't change how old trials or short site links load.
+// Registered callbacks did not include a controller parameter.
+const legacyReplayFields = ['site','model','seed','seconds','density','speedLimit',
+  'avenueGreen','crossGreen','turnGreen','yellow','heavy','turns','leftTurns','variation','headway','sideDemand']
+
 export function switchPreset(from: ScenarioId, to: ScenarioId, settings: Settings): Settings {
   // Keep shared sliders between generic plans, but isolate local measurements.
   const {avenueGreen, crossGreen, yellow} = scenarios[to].site?.timing ??
     (scenarios[from].site?.timing ? defaults : settings)
-  return {...settings, schedule: undefined, speedLimit: scenarios[to].limit, avenueGreen, crossGreen, yellow}
+  const flashingGreen = scenarios[from].site && scenarios[to].site ? settings.flashingGreen : defaultsFor(to).flashingGreen
+  return {...settings, schedule: undefined, speedLimit: scenarios[to].limit, avenueGreen, crossGreen, flashingGreen, yellow}
 }
 
 export function readPreset(params: URLSearchParams, scenario: ScenarioId) {
@@ -40,10 +49,15 @@ export function readPreset(params: URLSearchParams, scenario: ScenarioId) {
     const raw = params.get(key)?.trim()
     const value = Number(raw)
     const step = (value - min) / increment
-    return raw && value >= min && value <= max && Math.abs(step - Math.round(step)) < 1e-7 ? value : fallback
+    const aligned = Number.isInteger(increment) ? Number.isInteger(step) : Math.abs(step - Math.round(step)) < 1e-7
+    return raw && value >= min && value <= max && aligned ? value : fallback
   }
   const settings = defaultsFor(scenario)
+  if (!params.has('flashingGreen') && legacyReplayFields.every(key => params.has(key))) {
+    settings.flashingGreen = 0
+  }
   for (const key of keys) {
+    if (key === 'flashingGreen' && !scenarios[scenario].site) continue
     const [,min,max,step] = sliders[key]
     settings[key] = number(key, min, max, step, settings[key])
   }
@@ -69,6 +83,9 @@ export function presetURL(base: URL, scenario: ScenarioId, settings: Settings, p
   params.set('seconds', String(seconds ?? 'manual'))
   params.set('controller', policy)
   if (settings.schedule) params.set('schedule', settings.schedule)
-  for (const key of keys) params.set(key, String(settings[key]))
+  for (const key of keys) {
+    if (key === 'flashingGreen' && !scenarios[scenario].site) continue
+    params.set(key, String(settings[key]))
+  }
   return url
 }

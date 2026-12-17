@@ -11,7 +11,8 @@ declare global {
   }
 }
 
-const trial = '/?lang=es&controller=camera&site=cerro-blanco-fray-luis&density=20&seconds=50&seed=42'
+// Reproduce the original 50 s trial before flashing was added.
+const trial = '/?lang=es&controller=camera&site=cerro-blanco-fray-luis&density=20&seconds=50&seed=42&flashingGreen=0'
 
 async function load(page: Page, url = trial) {
   await page.goto(url)
@@ -30,7 +31,7 @@ test('history keeps matching fixed baselines and permits an explicit override', 
   const delta = selected.locator('td').nth(2)
   await selected.locator('button').click()
   await expect(delta).toHaveText('+4')
-  await page.locator('#delta-reference').selectOption({label:'Tiempos fijos · 8 / 8 / 3 s'})
+  await page.locator('#delta-reference').selectOption({label:'Tiempos fijos · 8 / 8 / 3 s · Verde parpadeante 0 s'})
   await expect(delta).toHaveText('-3')
   await page.locator('#delta-reference').selectOption({index:0})
   await expect(delta).toHaveText('+4')
@@ -84,7 +85,8 @@ test('camera help on a narrow screen shows configured timing and keeps paused pl
   await load(page,trial + '&yellow=4')
   await page.locator('#step').click()
   await page.locator('#toggle').click()
-  await expect(page.locator('#green-limit')).toHaveText('Verde máximo con demanda en rojo')
+  await expect(page.locator('#green-limit')).toHaveText('Umbral de cambio con demanda en rojo')
+  await expect(page.locator('#flash-note')).toHaveText('El verde pasa directamente a amarillo.')
   const help = page.locator('#camera-help')
   await help.click()
   const dialog = page.locator('#camera-guide')

@@ -1,7 +1,7 @@
 import { CornerUpLeft, CornerUpRight, createElement, LayoutGrid, Maximize, Minimize, ScanLine, Square } from 'lucide'
 import { detectVehicles, type Detection } from './render/detections.ts'
 import { t } from './locale.ts'
-import { light } from './sim/signals.ts'
+import { dimGreen, light } from './sim/signals.ts'
 import type { Signal } from './sim/signals.ts'
 import { H, W } from './render/cameras.ts'
 import type { FleetPose } from './render/fleet/traffic.ts'
@@ -39,9 +39,12 @@ function lamps(cam: Camera) {
   function update(signal: Signal) {
     for (const {node, label, left} of movements) {
       const color = light(signal, cam.axis, cam.dir, left)
-      if (node.dataset.color === color) continue
+      const flashing = color === 'green' && !!signal.flashTicks
+      node.toggleAttribute('data-dim', flashing && dimGreen(signal))
+      if (node.dataset.color === color && node.hasAttribute('data-flashing') === flashing) continue
+      node.toggleAttribute('data-flashing',flashing)
       node.dataset.color = color
-      node.title = label + ' · ' + t(color)
+      node.title = label + ' · ' + t(flashing ? 'Flashing green' : color)
       node.setAttribute('aria-label', node.title)
     }
   }

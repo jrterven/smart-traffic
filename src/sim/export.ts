@@ -16,6 +16,7 @@ function fields(run: Result, states?: JunctionState[]) {
     side_pct: s.sideDemand, heavy_pct: s.heavy, turn_pct: s.turns, left_turn_pct: s.leftTurns ?? '',
     turn_green_s: s.turnGreen ?? '', phase_schedule: s.schedule ?? '', variation_pct: s.variation,
     headway_s: s.headway, avenue_s: s.avenueGreen, cross_s: s.crossGreen, yellow_s: s.yellow,
+    flashing_green_s: s.flashingGreen ?? 0,
     active: m.active, stopped: m.stopped, mean_speed_kmh: m.meanSpeed.toFixed(3),
     mean_wait_s: m.meanWait.toFixed(3), completed: m.completed, admitted: m.admitted,
     blocked: m.blocked, stopped_vehicle_s: m.stoppedSeconds, offered: m.offered,
@@ -36,6 +37,7 @@ function fields(run: Result, states?: JunctionState[]) {
       data[prefix + '_queue'] = state.avenue.queued + state.cross.queued
       data[prefix + '_phase'] = state.phaseIndex + 1
       data[prefix + '_stage'] = state.stage
+      data[prefix + '_flashing_remaining_s'] = state.flashingRemaining
     }
   }
   for (const a of m.byApproach ?? []) {

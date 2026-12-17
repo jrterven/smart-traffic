@@ -40,9 +40,11 @@ export function setSitePanel(id: ScenarioId, city: boolean) {
     'Estimated plan · Two alternating streets. There is no confirmed sequence for this site.')
 }
 
-function editPhases() {
+function editPhases(adaptive: boolean) {
   phases.classList.add('editing')
-  get('plan-timing').textContent = t('Reorder phases and set green intervals in seconds (5–180). Closing discards edits.')
+  get('plan-timing').textContent = t(adaptive
+    ? 'Set change thresholds before flashing (5–180 s). Closing discards edits.'
+    : 'Reorder phases and set green intervals in seconds (5–180). Closing discards edits.')
   get('edit-phases').hidden = true
   get('save-phases').hidden = false
   function numberRows() {
@@ -62,7 +64,7 @@ function editPhases() {
     seconds.max = '180'
     seconds.required = true
     seconds.value = li.dataset.seconds!
-    seconds.setAttribute('aria-label', label + ' · ' + t('Green') + ' (s)')
+    seconds.setAttribute('aria-label', label + ' · ' + t(adaptive ? 'Change threshold' : 'Green') + ' (s)')
     li.append(seconds, 's')
     for (const up of [true, false]) {
       const move = document.createElement('button')
@@ -92,7 +94,7 @@ export function showPlan(sim: TrafficSimulation, policy: Policy, locked: boolean
   get('default-phases').hidden = !custom
   get('edit-phases').hidden = false
   get('save-phases').hidden = true
-  get('edit-phases').onclick = editPhases
+  get('edit-phases').onclick = () => editPhases(usesGreenLimit(policy))
   get('default-phases').onclick = () => { dialog.close(); apply() }
   get('save-phases').onclick = () => {
     const rows = []
@@ -127,7 +129,8 @@ export function showPlan(sim: TrafficSimulation, policy: Policy, locked: boolean
     li.append(index, label, moves, duration)
     return li
   }))
-  get('plan-timing').textContent = (timed ? t(policy === 'fixed' ? 'Green time per phase.' : 'Green limits apply when another movement needs service.') + ' ' : '') +
+  get('plan-timing').textContent = (timed ? t(policy === 'fixed' ? 'Green time per phase.' : 'With demand on red, these thresholds trigger a change request before flashing.') + ' ' : '') +
+    t('Flashing green') + ' ' + sim.settings.flashingGreen + ' s · ' +
     t('Yellow light') + ' ' + sim.settings.yellow + ' s · ' + t('All red until clear') + ' (≥ ' + ALL_RED + ' s)'
   dialog.showModal()
   updateSitePanel(sim, !get('inspect').hidden)
@@ -147,7 +150,7 @@ function approachRow(a: JunctionState['approaches'][number], name: string) {
 
 export function updateSitePanel(sim: TrafficSimulation, expanded: boolean) {
   const site = sim.network.scenario.site!
-  const {stage, phaseIndex, phases: plan, approaches, elapsed} = sim.observe()[0]
+  const {stage, phaseIndex, phases: plan, approaches, elapsed, flashingRemaining} = sim.observe()[0]
   const {axis, dir} = plan[phaseIndex]
   const from = approaches.find(a => a.axis === axis && a.dir === dir)?.from
   const street = site[axis].name
@@ -158,10 +161,11 @@ export function updateSitePanel(sim: TrafficSimulation, expanded: boolean) {
   status.setAttribute('aria-expanded', String(expanded))
   status.style.setProperty('--lamp', color)
   status.querySelector('b')!.textContent = phase
-  status.querySelector('span')!.textContent = stage === 'clearance' ? t('All red') : name
+  const label = flashingRemaining ? t('Flashing green') : stage === 'clearance' ? t('All red') : t(stage)
+  status.querySelector('span')!.textContent = flashingRemaining || stage === 'clearance' ? label : name
   if (expanded) {
     get('approach-list').replaceChildren(...approaches.map(a => approachRow(a, site[a.axis].name)))
-    get('phase').textContent = [phase, stage === 'clearance' ? t('All red') : t(stage), elapsed.toFixed(1) + ' s'].join(' · ')
+    get('phase').textContent = [phase, label, elapsed.toFixed(1) + ' s'].join(' · ')
   }
   if (dialog.open && !phases.classList.contains('editing')) {
     phases.style.setProperty('--lamp', color)

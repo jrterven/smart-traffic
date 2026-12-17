@@ -6,7 +6,7 @@ export const policies = {
   fixed: ['Fixed time', 'Preset green times for each street'],
   camera: ['Camera counts', 'End an empty green when another approach has a stopped vehicle'],
   actuated: ['Vehicle actuated', 'Switch based on approaching vehicles'],
-  wait: ['Wait priority', 'Serve accumulated waiting time, with a 35 s limit under competing demand'],
+  wait: ['Wait priority', 'Prioritize accumulated wait and request a change after 35 s with competing demand'],
   wave: ['Green wave', 'Offset signals for eastbound traffic'],
   custom: ['Custom controller', 'Run your own signal policy'],
 } satisfies Record<Policy, [string, string]>
