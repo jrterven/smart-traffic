@@ -1,6 +1,6 @@
 // Browser-only fixtures. Keep the canvases free of fonts, time-dependent
 // overlays and system controls so the same PNGs work on macOS and Linux.
-import { catalog } from '../../src/render/fleet/catalog.ts'
+import { catalog, qrobus, transitBlue } from '../../src/render/fleet/catalog.ts'
 import { renderFleet } from '../../src/render/fleet/renderer.ts'
 import type { Instance } from '../../src/render/fleet/renderer.ts'
 import { surface } from '../../src/render/terrain.ts'
@@ -9,12 +9,12 @@ import { cameraTraffic } from '../../src/render/cameras.ts'
 import { coordinates } from '../../src/sim/network.ts'
 import { TrafficSimulation } from '../../src/sim/simulation.ts'
 
-function studio(vehicle: Instance) {
+function studio(vehicle: Instance, focal = 1680) {
   const frame = surface(1280, 720)
   frame.fillStyle = '#677681'
   frame.fillRect(0,0,1280,720)
   const pitch = 0.26
-  const lens = {height:1.2 + 12 * Math.tan(pitch), sin:Math.sin(pitch), cos:Math.cos(pitch), focal:1680}
+  const lens = {height:1.2 + 12 * Math.tan(pitch), sin:Math.sin(pitch), cos:Math.cos(pitch), focal}
   renderFleet(frame, [vehicle], 'day', {x:-12, y:0, dx:1, dy:0, lens})
   return frame.canvas
 }
@@ -40,6 +40,28 @@ export function steering() {
     const image = studio({...pose, model, angle:2.4, steer})
     sheet.drawImage(image, 520, 412, 292, 240, i*292, 0, 292, 240)
   }
+  return sheet.canvas.toDataURL()
+}
+
+export function transit() {
+  const sheet = surface(1040, 560)
+  sheet.fillStyle = '#677681'
+  sheet.fillRect(0,0,1040,560)
+  // The overhead view uses a bus from the seeded simulation.
+  const sim = new TrafficSimulation('cerro-blanco-fray-luis', {seed:42})
+  const bus = cameraTraffic(sim,1).find(p=>p.vehicle.kind==='bus')!
+  const map = surface(412,124)
+  map.fillStyle = '#3c4349'
+  map.fillRect(0,0,412,124)
+  map.translate(206,62)
+  map.scale(34,34)
+  drawVehicle(map,{...bus,x:0,y:0,angle:0},false,false)
+  for (const [i,angle] of [2.36,-.65].entries()) {
+    const image = studio({...pose, model:qrobus, color:transitBlue, angle, braking:i===1, indicator:i},1060)
+    sheet.drawImage(image,0,0,1280,720,i*520,267,520,293)
+  }
+  sheet.drawImage(studio({...pose, model:qrobus, color:transitBlue, angle:Math.PI},906),365,125,550,550,110,0,280,280)
+  sheet.drawImage(map.canvas,560,82)
   return sheet.canvas.toDataURL()
 }
 

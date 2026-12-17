@@ -1,6 +1,6 @@
 import { t } from './locale.ts'
 import type { Vehicle } from './sim/simulation.ts'
-import { appearance, catalog, finishes } from './render/fleet/catalog.ts'
+import { appearance, catalog, finishes, qrobus, transitBlue } from './render/fleet/catalog.ts'
 import { onRendererChange, renderFleet } from './render/fleet/renderer.ts'
 
 export function fleetViewer() {
@@ -11,6 +11,8 @@ export function fleetViewer() {
   const count = dialog.querySelector<HTMLElement>('#model-count')!
   const spin = dialog.querySelector<HTMLButtonElement>('#spin')!
   const swatches = dialog.querySelector<HTMLElement>('#finishes')!
+  const paintOptions = dialog.querySelector<HTMLElement>('#paint-options')!
+  const busCaption = dialog.querySelector<HTMLElement>('#bus-caption')!
   let model = catalog[0], color = finishes[14], angle = -2.27, pitch = 0.24
 
   for (const d of catalog) select.add(new Option(d.name))
@@ -31,17 +33,19 @@ export function fleetViewer() {
     const mid = model.height*0.46
     const low = (sin*span + mid*cos)/(radius-span*cos+mid*sin)
     const high = (sin*span + (model.height-mid+0.11)*cos)/(radius+span*cos-(model.height-mid+0.11)*sin)
-    const focal = Math.min(1530,266/low,326/high)
+    const focal = Math.min(model===qrobus ? 1800 : 1530,266/low,326/high)
     const camera = {x:-radius*cos,y:0,dx:1,dy:0,
       lens:{height:radius*sin+mid,sin,cos,focal}}
     c.clearRect(0,0,canvas.width,canvas.height)
-    renderFleet(c,[{model,color,angle,x:0,y:0,roll:0,braking:false,indicator:0}],'day',camera)
+    renderFleet(c,[{model,color:model === qrobus ? transitBlue : color,angle,x:0,y:0,roll:0,braking:false,indicator:0}],'day',camera)
   }
   onRendererChange(() => { if (dialog.open) draw() })
   function refresh() {
     select.selectedIndex = catalog.indexOf(model)
     count.textContent = String(select.selectedIndex+1).padStart(3,'0') + ' / ' + catalog.length
     canvas.setAttribute('aria-label',model.name)
+    paintOptions.inert = model === qrobus
+    busCaption.inert = model !== qrobus
     for (const [index,button] of Array.from(swatches.children).entries()) {
       button.setAttribute('aria-pressed',String(finishes[index]===color))
     }
@@ -102,10 +106,10 @@ export function fleetViewer() {
     if (vehicle) {
       const look = appearance(vehicle)
       model = look.model
-      color = look.color
+      if (model !== qrobus) color = look.color
     }
-    angle = -2.27
-    pitch = 0.24
+    angle = model === qrobus ? 2.34 : -2.27
+    pitch = model === qrobus ? 0.15 : 0.24
     dialog.showModal()
     refresh()
     canvas.focus()

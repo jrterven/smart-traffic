@@ -70,7 +70,7 @@ export function software(c: Context, vehicles: Instance[], mode: Lighting, camer
     }
     const colors = [color,0x1a2128,0xb7c1c9,0x1a3041,0x3b536b,0x20242b,0x141419,0xa3a6aa,
       0xffffed,v.braking ? 0xff2821 : 0x99101c,0xffa621,0xe5e2d4,0x15181b,0xe2e4e1,0,0xffbb44,0x1d2735,0x20232b,0xe11919,
-      v.braking ? 0xff2421 : 0x3d0f11]
+      v.braking ? 0xff2421 : 0x3d0f11,0,0x16d4bc,0xf34d92,0x375fc5,0xffffff,0xffcd29,0xffb63b]
     for (let j=0;j<f.length;j+=3) {
       const a=f[j]*stride, b=f[j+1]*stride, d=f[j+2]*stride
       const ax=points[a], ay=points[a+1], bx=points[b], by=points[b+1], cx=points[d], cy=points[d+1]
@@ -81,7 +81,7 @@ export function software(c: Context, vehicles: Instance[], mode: Lighting, camer
       if (Math.abs(area)<0.0001) continue
       const mat=p[a+6]
       if (mat===m.blinker && p[a+1]*v.indicator<=0) continue
-      const lamp = mat===m.headlight || mat===m.blinker || mat===m.brake || mat===m.tail
+      const lamp = mat===m.headlight || mat===m.blinker || mat===m.brake || mat===m.tail || mat===m.display
       let light=ambient*(0.47+Math.abs(p[a+5])*0.53+Math.abs(p[a+3])*0.18)
       if (mat===m.rim) light *= 0.74+0.6*Math.cos(38*p[a+7]+6*v.roll)
       const paint = shade(colors[mat],lamp ? 1 : light)

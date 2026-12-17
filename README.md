@@ -32,13 +32,19 @@ Camera placement, vehicles and streetscape are synthetic. The renderer projects 
 
 ## 3D fleet
 
+Open [camera 03 in Centro Sur](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=3&seed=42). The blue bus is first in line on Fray Luis de León. Click it on the map or open **3D fleet** to rotate the model. [Compare the overhead and camera views](docs/qrobus-camera.webp).
+
+![QroBus model in the fleet viewer](docs/qrobus.webp)
+
+The bus is an original 3D interpretation of the blue units seen in [Querétaro's mobility agency photos](https://www.iqt.gob.mx/index.php/2024/06/llegan-las-ultimas-unidades-qrobus-queretaro/). Its fixed livery applies to every simulated bus trip across the ten city sites and four test corridors. The seed, demand and heavy-vehicle share determine arrivals. Routes and frequencies are synthetic.
+
 Open [camera 04 in Centro Sur](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=4&seed=42). Before pressing **Start**, click the red car crossing the junction on the map. The viewer opens the same Chevrolet Aveo you can see in the foreground of the camera. Drag to rotate it, use the arrow keys or press **360°** for a continuous spin. The paint swatches affect only the preview.
 
 ![3D view of the red Chevrolet Aveo with the model selector and paint choices](docs/fleet.webp)
 
-Open **3D fleet** from the controls or camera panel to explore 116 designs across 32 makes and 20 paint colors. The [catalog](src/render/fleet/catalog.ts) includes 100 passenger cars, SUVs and pickups, plus eight vans, four trucks and four buses. The meshes are original approximations of real models. Their proportions and styling are illustrative. For examples of the model names used in Mexico, see [Nissan México](https://www.nissan.com.mx/vehiculos/todos.html) and [Mazda México](https://www.mazda.mx/vehiculos).
+The [catalog](src/render/fleet/catalog.ts) includes 117 designs across 32 makes. It has 100 passenger cars, SUVs and pickups, eight vans, four trucks and five buses. The four other buses remain in the viewer for comparison. You can preview 20 paint colors on any model except QroBus. Proportions and styling are illustrative. For examples of the model names used in Mexico, see [Nissan México](https://www.nissan.com.mx/vehiculos/todos.html) and [Mazda México](https://www.mazda.mx/vehiculos).
 
-Each arrival's existing seeded paint value determines its model and finish. Vehicle dynamics and spacing still use the five simulation classes. The map and cameras share a pose that aligns each model's front bumper with the detector. During playback the road counters follow the interpolated crossing within a 50 ms step. Reports and exports use completed steps.
+For cars, SUVs, vans and trucks, the seeded paint value determines the model and finish. Vehicle dynamics and spacing still use the five simulation classes. The map and cameras share a pose that aligns each model's front bumper with the detector. During playback the road counters follow the interpolated crossing within a 50 ms step. Reports and exports use completed steps.
 
 WebGL 2 renders wheel motion, steering, reflections, shadows and lights. If WebGL 2 is unavailable, a software renderer draws the meshes with simpler shading. Losing or recovering the graphics context refreshes the map, feeds and vehicle viewer even while paused.
 
@@ -124,7 +130,7 @@ Open the local URL printed by Vite. All fonts, imagery and code ship with the ap
 
 Install the browser once with `npx playwright install --only-shell chromium`. Run `npm run test:visual` to start the suite and its temporary local server on port 5187.
 
-Compare the output in `output/playwright/regression/` with the [reference images](tests/visual/reference). They cover stop-line entry in Centro Sur, both rear indicators on all four trucks and front-wheel steering. The recovery test compares the same paused frame against clean GPU and software replays. To replace a reference after an intentional visual change, run `npm run test:visual -- --update-snapshots=changed` and inspect the diff before committing.
+Compare the output in `output/playwright/regression/` with the [reference images](tests/visual/reference). They cover stop-line entry in Centro Sur, both rear indicators on all four trucks, front-wheel steering and QroBus from four angles. The recovery test compares the same paused frame against clean GPU and software replays. To replace a reference after an intentional visual change, run `npm run test:visual -- --update-snapshots=changed` and inspect the diff before committing.
 
 ## Model and scope
 

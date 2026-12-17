@@ -5,6 +5,7 @@ export const material = {
   rim: 7, headlight: 8, tail: 9, blinker: 10, plate: 11, grille: 12,
   enamel: 13, shadow: 14, marker: 15, darkGlass: 16, seam: 17, brake: 18,
   stop: 19, halo: 20,
+  aqua: 21, pink: 22, blue: 23, white: 24, yellow: 25, display: 26,
 } as const
 export const stride = 9
 export type Point = [number, number, number]

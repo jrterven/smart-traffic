@@ -179,8 +179,13 @@
         <div><select id="fleet-model" aria-label="Make and model"></select><i data-icon="ChevronDown"></i></div>
         <small id="model-count"></small>
       </div>
-      <div id="finishes" role="group" aria-label="Preview color"></div>
-      <p>These vehicles are original interpretations of real models. Changing the preview color leaves traffic unchanged.</p>
+      <div class="fleet-options">
+        <div id="paint-options">
+          <div id="finishes" role="group" aria-label="Preview color"></div>
+          <p>These vehicles are original interpretations of real models. Changing the preview color leaves traffic unchanged.</p>
+        </div>
+        <p id="bus-caption" inert>Inspired by Querétaro’s blue buses. All simulated bus trips use this design.</p>
+      </div>
     </dialog>
     <dialog id="plan-dialog" aria-labelledby="plan-title">
       <div class="dialog-title"><h2 id="plan-title">Signal plan</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>

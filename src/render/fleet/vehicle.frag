@@ -11,6 +11,7 @@ uniform vec3 paint;
 uniform vec4 size;  // half length, half width, tire radius, spoke count
 uniform vec4 motion; // wheel angle, brake, turn, ambient
 uniform vec4 pose;
+uniform bool transit;
 
 // Reflection field fixed in the street frame. The skyline breaks up the
 // horizon band as the normal sweeps across curved sheet metal and glass.
@@ -28,6 +29,15 @@ vec3 environment(vec3 r) {
 }
 
 vec3 wheel() {
+  if (transit) {
+    // Stamped steel rim with ten vents and a recessed hub.
+    float theta = 6.2831853*st.x + motion.x;
+    float vents = length(vec2(sin(5.*theta)*.15,st.y-.72));
+    float metal = .57+.19*cos(theta*2.)+.07*sin(28.*st.y);
+    metal *= mix(.16,1.,smoothstep(.082,.11,vents));
+    if (st.y<.38) metal = .26+.18*cos(theta*10.);
+    return vec3(.92,.96,1.)*metal;
+  }
   // Anti-aliased split spokes over a recessed brake rotor.
   float t = (6.2831853*st.x + motion.x) * size.w;
   float r = st.y;
@@ -90,6 +100,13 @@ void main() {
     vec3 coat = albedo*(key+.18*pow(spec,9.));
     c = coat + (env-.24)*(.173+metallic*.43+fresnel*.25)*ao + gloss;
     c += vec3(.032,.038,.048)*N.z;
+  } else if (mat==MAT_display) {
+    c = vec3(.1,.05,0.);
+    emission = vec3(1.,.69,.14);
+  } else if (mat>=MAT_aqua && mat<=MAT_yellow) {
+    vec3 ink = mat==MAT_aqua ? vec3(.06,.86,.74) : mat==MAT_pink ? vec3(1.,.27,.56) :
+      mat==MAT_blue ? vec3(.18,.37,.79) : mat==MAT_white ? vec3(1.) : vec3(1.,.78,.16);
+    c = ink*(.54+.46*key) + env*.09 + gloss*.25;
   } else if (mat==MAT_glass || mat==MAT_screen || mat==MAT_darkGlass) {
     vec2 uv = st*2.-1.;
     float shade = 1.-smoothstep(.8,.99,max(abs(uv.x),abs(uv.y)));
@@ -104,6 +121,13 @@ void main() {
       c += .018*smoothstep(.73,1.,cos(uv.x*8.+uv.y*4.));
     }
     c *= (.72+.28*shade)*(mat==MAT_darkGlass ? .55 : 1.);
+    if (transit) {
+      // The high, tinted panes reflect the horizon above the dash.
+      float band = smoothstep(.04,.71,st.y);
+      c += (.08+.34*band)*env*vec3(.61,.83,.92);
+      c += vec3(.054,.114,.138)*band;
+      if (mat==MAT_screen) c += vec3(.06,.104,.12)*smoothstep(.04,.16,st.y);
+    }
   } else if (mat==MAT_rim) {
     c = wheel();
   } else if (mat==MAT_chrome) {

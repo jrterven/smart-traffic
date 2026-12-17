@@ -168,9 +168,13 @@ function design(kind: Kind, [name, style, l, w, h, wb, hood, deck, nose, roof]: 
 }
 
 export type Design = ReturnType<typeof design>
+// The four international buses remain available for comparison in the viewer.
+export const qrobus = design('bus', ['QroBus · Mercedes-Benz / Busscar', 'Bus',
+  1060,255,318,545,38,20,'wing','solid'])
+export const transitBlue = 0x168bea
 const fleet = Object.fromEntries((Object.keys(profiles) as Kind[]).map(kind =>
   [kind, profiles[kind].map(profile => design(kind, profile))])) as Record<Kind, Design[]>
-export const catalog = Object.values(fleet).flat()
+export const catalog = [qrobus, ...Object.values(fleet).flat()]
 
 // Neutrals appear more frequently in traffic. A paint draw already belongs
 // to each offered arrival, even when a controller changes admission order.
@@ -181,6 +185,7 @@ export const finishes = [
 const palette = [0,0,0,1,1,2,2,3,4,5,6,7,8,9,10,11,12,13,14,14,15,16,17,18,19]
 const commercial = [0,0,0,0,1,2,3,6,7,12,14]
 export function appearance({kind, paint}: Pick<Vehicle, 'kind' | 'paint'>) {
+  if (kind === 'bus') return {model:qrobus, color:transitBlue}
   // Mix high and low bits so adjacent lane streams don't create matching liveries.
   const bits = Math.imul(paint * 2**32, 0x9e3779b1)
   const row = ((bits ^ (bits >>> 16)) >>> 0) / 2**32 * fleet[kind].length

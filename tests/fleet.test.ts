@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { appearance, catalog, finishes } from '../src/render/fleet/catalog.ts'
+import { appearance, catalog, finishes, qrobus, transitBlue } from '../src/render/fleet/catalog.ts'
 import { buildMesh } from '../src/render/fleet/body.ts'
 import { material, stride } from '../src/render/fleet/mesh.ts'
 import { cameraTraffic } from '../src/render/cameras.ts'
@@ -44,6 +44,25 @@ test('each fleet entry has unique 3D geometry before paint is applied', () => {
     shapes.add(createHash('sha256').update(coords).digest('hex'))
   }
   assert.equal(shapes.size,catalog.length)
+})
+
+test('QroBus roof meets both end panels across the full width', () => {
+  const {vertices} = buildMesh(qrobus)
+  // Separate patches keep their own normals. Each roof end must have a
+  // second copy of every vertex at the same location on the vertical face.
+  for (const end of [-1,1]) {
+    const rim = new Map<string,number>()
+    for (let i=0;i<vertices.length;i+=stride) {
+      const x = vertices[i], y = vertices[i+1], z = vertices[i+2], v = vertices[i+8]
+      if (v!==0 && v!==1) continue
+      if (vertices[i+6] !== material.paint || x*end < qrobus.length/2-0.7 || z < qrobus.height-1e-8) continue
+      const key = [x,y,z].map(n=>Math.round(n*1e6)).join(',')
+      rim.set(key,(rim.get(key) ?? 0)+1)
+    }
+    assert.equal(rim.size,33)
+    // Corner vertices also meet the side wall.
+    for (const [point,count] of rim) assert.ok(count>=2,'unpaired roof vertex '+point)
+  }
 })
 
 test('the visible bumper and road counters cross together, including partial frames', () => {
@@ -92,7 +111,7 @@ test('each scenario displays the same unique avenue count and cross-street total
   }
 })
 
-test('all catalog models and finishes occur in seeded traffic', () => {
+test('seeded traffic uses the QroBus livery and all standard non-bus models and finishes', () => {
   const seen = new Set<string>(), colors = new Set<number>()
   const sim = new TrafficSimulation(site)
   for (let seed = 1; seed <= 65; seed++) {
@@ -105,8 +124,53 @@ test('all catalog models and finishes occur in seeded traffic', () => {
       colors.add(color)
     }
   }
-  assert.deepEqual(seen,new Set(catalog.map(d => d.name)))
-  assert.deepEqual(colors,new Set(finishes))
+  const traffic = catalog.filter(d=>d.kind!=='bus' || d===qrobus)
+  assert.deepEqual(seen,new Set(traffic.map(d => d.name)))
+  assert.deepEqual(colors,new Set([...finishes,transitBlue]))
+  assert.equal(catalog.filter(d=>d.kind==='bus' && d!==qrobus).length,4)
+})
+
+function recordBusEntries(sim: TrafficSimulation, pending: Set<number>) {
+  // New vehicles start at -lane.end and move during the same step. A turn
+  // can land upstream of zero, but never at the receiving lane's origin.
+  for (const vehicle of sim.vehicles) {
+    if (vehicle.kind!=='bus' || vehicle.previous!==-vehicle.lane.end) continue
+    const {model,color} = fleetPose(vehicle,0)
+    assert.equal(model,qrobus)
+    assert.equal(color,transitBlue)
+    pending.delete(vehicle.lane.id)
+  }
+}
+
+test('a bus turning into the avenue cannot stand in for a new arrival in park', () => {
+  const sim = new TrafficSimulation('park',{seed:42,heavy:50,sideDemand:100})
+  const bus = sim.vehicles.find(v=>v.id===8)!
+  assert.equal(bus.kind,'bus')
+  assert.equal(bus.lane.id,3)
+  assert.ok(bus.position<0 && bus.distance>bus.position+bus.lane.end)
+  const pending = new Set([3])
+  recordBusEntries(sim,pending)
+  assert.ok(pending.has(3))
+})
+
+test('every entry lane admits a QroBus at its source', () => {
+  for (const id of Object.keys(scenarios) as ScenarioId[]) {
+    const sim = new TrafficSimulation(id, {seed:42})
+    assert.ok(sim.vehicles.some(v=>v.kind==='bus'),id)
+    // Exercise the less busy approaches with a higher heavy-vehicle share.
+    sim.settings.heavy = 50
+    sim.settings.sideDemand = 100
+    sim.reset(42,0)
+    const pending = new Set(sim.network.lanes.filter(l=>l.source).map(l=>l.id))
+    for (let tick=0; tick<300*HZ && pending.size; tick++) {
+      sim.step()
+      recordBusEntries(sim,pending)
+    }
+    assert.deepEqual([...pending],[],id)
+    sim.settings.heavy = 0
+    sim.reset()
+    assert.ok(sim.vehicles.every(v=>v.kind!=='bus'),id)
+  }
 })
 
 test('wheel travel stays continuous through turns and the reference traffic counts stay unchanged', () => {
