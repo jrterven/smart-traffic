@@ -1,0 +1,58 @@
+.vehicle-options, .fleet-details, #fleet-title, .fleet-details > div, #spin-tip {
+  display: flex; align-items: center; gap: 8px;
+}
+.vehicle-options .field { min-width: 0; padding: 0 9px; gap: 6px; font-size: 12px }
+.open-fleet {
+  height: 34px; padding: 0 10px; flex-shrink: 0; color: var(--accent);
+  font-size: 12px; font-weight: 600; gap: 6px; background: #61e8b715;
+}
+.open-fleet:hover { background: #61e8b726 }
+.open-fleet svg, #spin-tip svg { width: 16px; height: 16px }
+.vehicle-options .open-fleet { height: 40px }
+.in-trial .experiment .open-fleet { opacity: 1 }
+#fleet { width: min(720px,94vw); background: #171a1f; padding: 0 }
+#fleet .dialog-title { padding: 12px 24px; margin: 0 }
+#fleet-title svg { color: var(--accent) }
+.studio {
+  position: relative; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 60%,#84949e77,transparent 71%),
+    linear-gradient(#172229,#4a5a62 45%,#87979e 58%,#53616a 66%,#212a31 100%);
+}
+.studio canvas { width: 100%; display: block; touch-action: none; cursor: grab }
+.studio canvas:focus-visible { outline: 1px solid #61e8b740; outline-offset: -1px }
+.studio canvas:active { cursor: grabbing }
+.studio button { position: absolute; top: calc(50% - 18px); background: #10141870; color: white; border-radius: 50% }
+.studio button:hover { background: #101418cf }
+#spin { right: 3%; top: 5%; font-size: 12px; border-radius: 16px; padding: 7px 11px; gap: 6px }
+#spin svg { width: 12px; height: 12px; fill: currentColor }
+#spin[aria-pressed=true] { color: var(--accent); background: #101418cf }
+#spin[aria-pressed=false] svg:last-of-type, #spin[aria-pressed=true] svg:first-of-type { display: none }
+#prev-car { left: 2% }
+#prev-car svg { transform: rotate(180deg) }
+#next-car { right: 2% }
+#spin-tip { position: absolute; inset: auto 0 4%; justify-content: center; color: #f3f6f8; pointer-events: none }
+.fleet-details { padding: 20px 24px 14px; justify-content: space-between }
+.fleet-details > div { position: relative; min-width: 0 }
+#fleet-model {
+  width: 100%; appearance: none; cursor: pointer; text-overflow: ellipsis;
+  font: 630 clamp(15px,3vw,22px) 'Inter Variable',sans-serif; letter-spacing: -.4px;
+  padding: 4px 24px 4px 0; color: white; background: #171a1f; border: 0;
+}
+.fleet-details svg { position: absolute; right: 0; pointer-events: none; color: var(--accent) }
+#model-count { color: var(--muted); white-space: nowrap; font: 12px 'JetBrains Mono',monospace }
+#finishes { display: grid; grid-template-columns: repeat(20,1fr); gap: 9px; padding: 4px 24px }
+#finishes button { border-radius: 50%; aspect-ratio: 1; border: 1px solid #ffffff26 }
+#finishes button[aria-pressed=true] { box-shadow: 0 0 0 2px #171a1f,0 0 0 4px var(--accent) }
+#fleet p { margin: 14px 24px 20px; font-size: 12px }
+@media(max-width: 1120px) {
+  .camera-header .open-fleet { width: 32px; padding: 0 }
+  .camera-header .open-fleet span { display: none }
+}
+@media(max-width: 635px) {
+  #finishes { grid-template-columns: repeat(10,1fr); padding: 4px 18px; gap: 12px 9px }
+  .fleet-details { padding: 12px 16px }
+  #fleet p { margin: 14px 16px }
+  #spin-tip { font-size: 10px }
+  .studio .icon-button { width: 28px; height: 28px; top: calc(50% - 14px) }
+  #spin { font-size: 10px; padding: 5px 8px; gap: 4px }
+}

@@ -28,7 +28,19 @@ Each incoming direction has a virtual camera on the signal across the junction. 
 
 The map and feeds use the same vehicle positions, signal phases, lighting and simulation clock. Pause or step one second to compare views. Switching cameras leaves the run and its results intact. The URL remembers the camera or grid and the junction, and reopens the scenario at time zero.
 
-Camera placement, vehicles and streetscape are synthetic. The renderer projects the simulated road geometry and draws vehicles in depth order. The clock, signal indicators and street names sit outside the image canvas. This release supports viewing only. There is no image recognition or camera input to controllers.
+Camera placement, vehicles and streetscape are synthetic. The renderer projects the simulated road geometry and uses a depth buffer to determine which parts of vehicles are visible. The clock, signal indicators and street names sit outside the image canvas. This release supports viewing only. There is no image recognition or camera input to controllers.
+
+## 3D fleet
+
+Open [camera 04 in Centro Sur](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=4&seed=42). Before pressing **Start**, click the red car crossing the junction on the map. The viewer opens the same Chevrolet Aveo you can see in the foreground of the camera. Drag to rotate it, use the arrow keys or press **360°** for a continuous spin. The paint swatches affect only the preview.
+
+![3D view of the red Chevrolet Aveo with the model selector and paint choices](docs/fleet.webp)
+
+Open **3D fleet** from the controls or camera panel to explore 116 designs across 32 makes and 20 paint colors. The [catalog](src/render/fleet/catalog.ts) includes 100 passenger cars, SUVs and pickups, plus eight vans, four trucks and four buses. The meshes are original approximations of real models. Their proportions and styling are illustrative. For examples of the model names used in Mexico, see [Nissan México](https://www.nissan.com.mx/vehiculos/todos.html) and [Mazda México](https://www.mazda.mx/vehiculos).
+
+Each arrival's existing seeded paint value determines its model and finish. Vehicle dynamics and spacing still use the five simulation classes. The map and cameras share a pose that aligns each model's front bumper with the detector. During playback the road counters follow the interpolated crossing within a 50 ms step. Reports and exports use completed steps.
+
+WebGL 2 renders wheel motion, steering, reflections, shadows and lights. If WebGL 2 is unavailable, a software renderer draws the meshes with simpler shading. Losing or recovering the graphics context refreshes the map, feeds and vehicle viewer even while paused.
 
 ## Backtest a controller
 
@@ -75,6 +87,7 @@ Every test corridor has four independently controlled junctions. Traffic keeps r
 | Inspect a junction | Click on the intersection or use 1–4 |
 | Open or close signal cameras | V |
 | Focus a camera | Click a signal, grid tile or approach |
+| Inspect a vehicle | Click a vehicle on the map or open **3D fleet** |
 | Pan and zoom | Drag, scroll, pinch or use + and − |
 | Recenter | 0 |
 | Expand the map | F |
@@ -99,12 +112,19 @@ Open the local URL printed by Vite. All fonts, imagery and code ship with the ap
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run deterministic replay, signal, geometry and traffic regression tests |
+| `npm run test:visual` | Compare vehicle images and test WebGL recovery and pause/resume in bundled Chromium |
 | `npm run check` | Check TypeScript |
 | `npm run build` | Type-check and build the static site into `dist/` |
 | `npm run preview` | Preview the production build locally |
 | `node examples/compare.ts` | Compare five controllers on Central Avenue without the browser |
 | `node examples/compare.ts queretaro` | Compare four controllers at all ten city sites |
 | `node examples/compare.ts constituyentes-pasteur --model poisson --seed 42 --seconds 300 --density 35 --csv` | Reproduce the example above and print a comparison CSV |
+
+### Visual tests
+
+Install the browser once with `npx playwright install --only-shell chromium`. Run `npm run test:visual` to start the suite and its temporary local server on port 5187.
+
+Compare the output in `output/playwright/regression/` with the [reference images](tests/visual/reference). They cover stop-line entry in Centro Sur, both rear indicators on all four trucks and front-wheel steering. The recovery test compares the same paused frame against clean GPU and software replays. To replace a reference after an intentional visual change, run `npm run test:visual -- --update-snapshots=changed` and inspect the diff before committing.
 
 ## Model and scope
 

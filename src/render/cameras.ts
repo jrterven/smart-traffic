@@ -1,14 +1,12 @@
 import { coordinates, LINE, WIDTH } from '../sim/network.ts'
 import type { Approach, Lane, Network, Stop } from '../sim/network.ts'
 import type { Pose } from '../sim/queretaro.ts'
-import { vehiclePose } from '../sim/simulation.ts'
-import type { TrafficSimulation, Vehicle } from '../sim/simulation.ts'
-
-export type VehiclePose = Pose & {vehicle: Vehicle}
+import type { TrafficSimulation } from '../sim/simulation.ts'
+import { fleetPose } from './fleet/traffic.ts'
 
 // Sample once for the entire mosaic, including turns and rear clearance.
-export function cameraTraffic(sim: TrafficSimulation, fraction: number): VehiclePose[] {
-  return sim.vehicles.map(vehicle => ({...vehiclePose(vehicle, fraction), vehicle}))
+export function cameraTraffic(sim: TrafficSimulation, fraction: number) {
+  return sim.vehicles.map(vehicle => fleetPose(vehicle, fraction))
 }
 
 export interface Camera extends Approach {

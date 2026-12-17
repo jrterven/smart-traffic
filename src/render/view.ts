@@ -1,14 +1,14 @@
 import { AVENUE_END, CROSS_END } from '../sim/network.ts'
-import { vehiclePose } from '../sim/simulation.ts'
 import type { Junction } from '../sim/network.ts'
-import type { TrafficSimulation } from '../sim/simulation.ts'
+import type { TrafficSimulation, Vehicle } from '../sim/simulation.ts'
+import type { FleetPose } from './fleet/traffic.ts'
 import { light } from '../sim/signals.ts'
 import type { Lamp } from '../sim/signals.ts'
 import { drawHeadlights, drawVehicle } from './vehicles.ts'
 import { box, glow, terrain } from './terrain.ts'
 import type { Lighting, Context, Images } from './terrain.ts'
 import { siteTerrain } from './site.ts'
-import { camerasAt, groundAt, H, W } from './cameras.ts'
+import { camerasAt, cameraTraffic, groundAt, H, W } from './cameras.ts'
 import type { Camera } from './cameras.ts'
 
 export async function loadImages(): Promise<Images> {
@@ -90,6 +90,8 @@ export class View {
   cameras: Camera[] = []
   private heads: {x: number, y: number, radius: number, camera: Camera}[] = []
   openCamera?: (camera: Camera) => void
+  openVehicle?: (vehicle: Vehicle) => void
+  private traffic: FleetPose[] = []
   private ratio = 1
   private rotation = false
   private w = 0
@@ -133,6 +135,7 @@ export class View {
     this.sim = sim
     this.mounts = sim.network.junctions.map(j => camerasAt(sim.network, j.id))
     this.heads.length = 0
+    this.traffic = []
     this.cameras = []
     this.photo = photo
     this.hover = -1
@@ -229,6 +232,16 @@ export class View {
     return best
   }
 
+  private carAt(x: number, y: number) {
+    const p = this.local(x,y)
+    return this.traffic.find(pos => {
+      const dx = p.x-pos.x, dy = p.y-pos.y
+      const u = Math.cos(pos.angle), r = Math.sin(pos.angle)
+      const {length,width} = pos.model
+      return Math.abs(dx*u+dy*r) <= length/2 && Math.abs(dy*u-dx*r) <= width/2
+    })?.vehicle
+  }
+
   private listen() {
     const canvas = this.canvas
     canvas.addEventListener('wheel', e => {
@@ -247,7 +260,7 @@ export class View {
       const x = e.offsetX, y = e.offsetY
       if (!prev) {
         this.hover = this.pick(x, y)
-        canvas.style.cursor = this.hover >= 0 || this.signalAt(x, y) ? 'pointer' : 'grab'
+        canvas.style.cursor = this.hover >= 0 || this.signalAt(x, y) || this.carAt(x,y) ? 'pointer' : 'grab'
         return
       }
       const dx = x - prev.x, dy = y - prev.y
@@ -270,7 +283,9 @@ export class View {
     canvas.addEventListener('pointerup', e => {
       if (!this.dragged) {
         const head = this.signalAt(e.offsetX, e.offsetY)
+        const vehicle = this.carAt(e.offsetX, e.offsetY)
         if (head && this.openCamera) this.openCamera(head)
+        else if (vehicle && this.openVehicle) this.openVehicle(vehicle)
         else this.select(this.pick(e.offsetX, e.offsetY))
       }
       this.pointers.delete(e.pointerId)
@@ -394,6 +409,7 @@ export class View {
   }
 
   draw(fraction: number) {
+    this.traffic = cameraTraffic(this.sim, fraction)
     const c = this.c
     c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
     c.save()
@@ -407,23 +423,24 @@ export class View {
     const dark = this.mode !== 'day', blink = this.sim.time % 0.8 < 0.4
     if (dark) {
       c.globalCompositeOperation = 'lighter'
-      for (const v of this.sim.vehicles) drawHeadlights(c, v, fraction)
+      for (const car of this.traffic) drawHeadlights(c, car)
       c.globalCompositeOperation = 'source-over'
     }
-    for (const v of this.sim.vehicles) {
-      if (this.layers.queues && v.speed < 0.5) {
-        const w = v.length + 0.9
-        const { x, y, angle } = vehiclePose(v, fraction)
+    for (const car of this.traffic) {
+      if (this.layers.queues && car.vehicle.speed < 0.5) {
+        const w = car.model.length + 0.9
+        const { x, y, angle } = car
         c.save()
         c.translate(x, y)
         c.rotate(angle)
         box(c, -w / 2, -1.56, w, 3.12, 0.58, '#ff9b12ea')
         c.restore()
       }
-      drawVehicle(c, v, fraction, dark, blink)
+      drawVehicle(c, car, dark, blink)
     }
     c.restore()
     this.heads.length = 0
     for (const j of this.sim.network.junctions) this.intersection(j)
+    return this.traffic
   }
 }

@@ -48,6 +48,8 @@ export interface Vehicle {
   position: number
   previous: number
   speed: number
+  /** Metres travelled, continuous across lane transfers. */
+  distance: number
   factor: number
   braking: boolean
   wait: number
@@ -120,6 +122,7 @@ export class TrafficSimulation {
   private passed = 0
   private crossings = 0
   private avenueVehicles = 0
+  private frameEntries: { axis: 'avenue' | 'cross', fraction: number }[] = []
   private junctionCounts: { id: number, avenue: number, cross: number }[] = []
   private approachCounts: Movements[] = []
   private demandHash = 0
@@ -147,6 +150,7 @@ export class TrafficSimulation {
     this.tick = -Math.round(Math.max(0, warmup) * HZ)
     this.serial = 0
     this.passed = this.crossings = this.avenueVehicles = 0
+    this.frameEntries.length = 0
     this.demandHash = 0x811c9dc5
     this.junctionCounts = this.network.junctions.map(({id}) => ({id, avenue: 0, cross: 0}))
     this.approachCounts = this.network.approaches.map(({axis, dir, from}) =>
@@ -214,6 +218,18 @@ export class TrafficSimulation {
     return states
   }
 
+  // A running frame interpolates between the last two physics ticks. Hold
+  // its HUD counters until the bumper reaches the bar within that step.
+  // Reports, observations and exports always use completed ticks.
+  visibleCounts(fraction: number) {
+    const counts = { avenue: this.avenueVehicles,
+      cross: this.junctionCounts.reduce((sum, j) => sum + j.cross, 0) }
+    for (const entry of this.frameEntries) {
+      if (entry.fraction > fraction) counts[entry.axis]--
+    }
+    return counts
+  }
+
   throughput() {
     const {site, name} = this.network.scenario
     const byJunction = this.junctionCounts.map(counts => ({...counts}))
@@ -248,6 +264,7 @@ export class TrafficSimulation {
     const occupied = states.map(state => state.occupied)
     const requests = states.map((state, i) => this.tick < 0 ? fixed({...state, timing}) : actions?.[i] ?? this.controller(state))
     if (requests.some(a => a !== 'avenue' && a !== 'cross' && a !== 'next')) throw new TypeError('Expected avenue, cross or next.')
+    this.frameEntries.length = 0
     this.signals.forEach((s, i) => advance(s, requests[i], timing, occupied[i]))
     for (const group of this.groups) group.length = 0
     for (const v of this.vehicles) this.groups[v.lane.id].push(v)
@@ -329,7 +346,7 @@ export class TrafficSimulation {
     this.admitted++
     const speed = Math.min(speedLimit / 3.6 * factor, gap / this.settings.headway)
     const v: Vehicle = { id: this.serial++, lane, kind, paint, position, previous: position, length,
-      speed, factor, braking: false, wait: 0, next: 0, turnAt, intent }
+      speed, distance: 0, factor, braking: false, wait: 0, next: 0, turnAt, intent }
     this.vehicles.push(v)
     group.push(v)
   }
@@ -401,6 +418,7 @@ export class TrafficSimulation {
     v.braking = speed < v.speed - 0.03 || speed < 0.5
     v.speed = Math.min(speed, remaining / DT)
     v.position += v.speed * DT
+    v.distance += v.speed * DT
     if (v.speed < 0.5) {
       v.wait += DT
       this.stoppedTicks++
@@ -415,7 +433,12 @@ export class TrafficSimulation {
         this.crossings++
         if (!v.counted) this.passed++
         const mask = v.counted ?? 0
-        if (axis === 'avenue' && !(mask & 1)) this.avenueVehicles++
+        if (axis === 'cross' || !(mask & 1)) {
+          if (axis === 'avenue') this.avenueVehicles++
+          const travel = v.position - v.previous
+          const fraction = travel > 0 ? (stop.at - v.length / 2 - v.previous) / travel : 0
+          this.frameEntries.push({axis, fraction: Math.min(1, fraction)})
+        }
         v.counted = mask | (axis === 'avenue' ? 1 : 2)
       }
       v.passing = stop

@@ -1,0 +1,103 @@
+import type { Context, Lighting } from '../terrain.ts'
+import type { Instance, Lens } from './renderer.ts'
+import type { Design } from './catalog.ts'
+import { buildMesh } from './body.ts'
+import { material as m, stride } from './mesh.ts'
+import { W, H } from '../cameras.ts'
+import { surface } from '../terrain.ts'
+
+// Browsers with GPU acceleration disabled still draw the same mesh. Use flat
+// shading, one sample per pixel and a smaller buffer for live camera frames.
+function pack(model: Design) {
+  const mesh = buildMesh(model)
+  return { vertices: new Float32Array(mesh.vertices), faces: new Uint16Array(mesh.indices) }
+}
+const meshes = new Map<Design, ReturnType<typeof pack>>()
+let buffer: Context, pixels: ImageData, depth: Float32Array
+let points = new Float32Array(0)
+
+function shade(rgb: number, intensity: number) {
+  return 0xff000000 | (Math.min(255,(rgb & 255)*intensity)<<16) |
+    (Math.min(255,((rgb>>8)&255)*intensity)<<8) | Math.min(255,(rgb>>16)*intensity)
+}
+
+export function software(c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens) {
+  const live = camera && 'junction' in camera
+  const w = live ? W/2 : c.canvas.width, h = live ? H/2 : c.canvas.height
+  if (!buffer || pixels.width!==w || pixels.height!==h) {
+    buffer = surface(w,h)
+    pixels = buffer.createImageData(w,h)
+    depth = new Float32Array(w*h)
+  }
+  const image = new Uint32Array(pixels.data.buffer)
+  image.fill(0)
+  depth.fill(-Infinity)
+  const ambient = mode==='day' ? 1 : mode==='sunset' ? 0.71 : 0.34
+  for (const v of vehicles) {
+    const {model, color, angle, steer = 0} = v
+    let mesh = meshes.get(model)
+    if (!mesh) { mesh = pack(model); meshes.set(model,mesh) }
+    const {vertices:p,faces:f} = mesh
+    if (points.length < p.length) points = new Float32Array(p.length)
+    const u = Math.cos(angle), r = Math.sin(angle)
+    const sin = Math.sin(steer), cos = Math.cos(steer)
+    const tireTop = Math.fround(2 * model.radius)
+    for (let i=0;i<p.length;i+=stride) {
+      let x = p[i], y = p[i+1]
+      const z = p[i+2], mat = p[i+6]
+      // Match vehicle.vert. Rotate each front wheel around its own hub
+      // before placing the body in the street. The cached mesh stays neutral.
+      if (steer && x > 0 && z <= tireTop && (mat === m.rim || mat === m.rubber)) {
+        const hub = Math.sign(y) * model.hubOffset
+        const dx = x - model.frontAxle, dy = y - hub
+        x = model.frontAxle + dx * cos - dy * sin
+        y = hub + dx * sin + dy * cos
+      }
+      if (camera) {
+        const {dx,dy,lens} = camera
+        const a = v.x-camera.x+x*u-y*r, b = v.y-camera.y+x*r+y*u
+        const t = a*dx+b*dy, height = lens.height-z
+        const inv = 1/Math.max(0.3,t*lens.cos+height*lens.sin)
+        const scale = inv*lens.focal*w/W
+        points[i] = w/2 + (b*dx-a*dy)*scale
+        points[i+1] = h/2 + (height*lens.cos-t*lens.sin)*scale
+        points[i+2] = inv
+      } else {
+        points[i] = w*(0.5+x/(model.length+1))
+        points[i+1] = h*(0.5+y/(model.width+1))
+        points[i+2] = z
+      }
+    }
+    const colors = [color,0x1a2128,0xb7c1c9,0x1a3041,0x3b536b,0x20242b,0x141419,0xa3a6aa,
+      0xffffed,v.braking ? 0xff2821 : 0x99101c,0xffa621,0xe5e2d4,0x15181b,0xe2e4e1,0,0xffbb44,0x1d2735,0x20232b,0xe11919,
+      v.braking ? 0xff2421 : 0x3d0f11]
+    for (let j=0;j<f.length;j+=3) {
+      const a=f[j]*stride, b=f[j+1]*stride, d=f[j+2]*stride
+      const ax=points[a], ay=points[a+1], bx=points[b], by=points[b+1], cx=points[d], cy=points[d+1]
+      const left=Math.max(0,Math.ceil(Math.min(ax,bx,cx))), right=Math.min(w-1,Math.max(ax,bx,cx))
+      const top=Math.max(0,Math.ceil(Math.min(ay,by,cy))), bottom=Math.min(h-1,Math.max(ay,by,cy))
+      if (right<left || bottom<top) continue
+      const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
+      if (Math.abs(area)<0.0001) continue
+      const mat=p[a+6]
+      if (mat===m.blinker && p[a+1]*v.indicator<=0) continue
+      const lamp = mat===m.headlight || mat===m.blinker || mat===m.brake || mat===m.tail
+      let light=ambient*(0.47+Math.abs(p[a+5])*0.53+Math.abs(p[a+3])*0.18)
+      if (mat===m.rim) light *= 0.74+0.6*Math.cos(38*p[a+7]+6*v.roll)
+      const paint = shade(colors[mat],lamp ? 1 : light)
+      for(let y=top;y<=bottom;y++) for(let x=left;x<=right;x++) {
+        const s=((x-ax)*(cy-ay)-(y-ay)*(cx-ax))/area
+        const t=((y-ay)*(bx-ax)-(x-ax)*(by-ay))/area
+        if(s<0 || t<0 || s+t>1) continue
+        const z=(1-s-t)*points[a+2]+s*points[b+2]+t*points[d+2]
+        const index=y*w+x
+        if(z>depth[index]) { depth[index]=z; image[index]=paint }
+      }
+    }
+  }
+  buffer.putImageData(pixels,0,0)
+  c.save()
+  c.resetTransform()
+  c.drawImage(buffer.canvas,0,0,c.canvas.width,c.canvas.height)
+  c.restore()
+}

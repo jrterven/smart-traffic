@@ -2,6 +2,17 @@
 export const spanish = new URLSearchParams(location.search).get('lang') === 'es'
 const messages: Record<string, string> = {
   'Ready': 'Listo',
+  '3D fleet': 'Flota 3D',
+  'Click a vehicle on the map to inspect it in 3D. Open 3D fleet to browse models, rotate them and try paint colors.':
+    'Toca un vehículo en el mapa para verlo en 3D. Abre Flota 3D para explorar los modelos, girarlos y probar colores.',
+  'Previous vehicle': 'Vehículo anterior',
+  'Next vehicle': 'Vehículo siguiente',
+  'Drag to rotate or use the arrow keys': 'Arrastra o usa las flechas para girar',
+  'Make and model': 'Marca y modelo',
+  'Preview color': 'Color de vista previa',
+  'Automatic rotation': 'Giro automático',
+  'These vehicles are original interpretations of real models. Changing the preview color leaves traffic unchanged.':
+    'Son interpretaciones de modelos reales. El color que elijas aquí solo cambia la vista previa.',
   'Cameras': 'Cámaras',
   'Signal cameras': 'Cámaras de semáforos',
   'Signal cameras (V)': 'Cámaras de semáforos (V)',
