@@ -5,8 +5,6 @@ const messages: Record<string, string> = {
   '3D fleet': 'Flota 3D',
   'Inspired by Querétaro’s blue buses. All simulated bus trips use this design.':
     'Modelo inspirado en las unidades azules de Querétaro. Todos los autobuses de la simulación usan este diseño.',
-  'Click a vehicle on the map to inspect it in 3D. Open 3D fleet to browse models, rotate them and try paint colors.':
-    'Toca un vehículo en el mapa para verlo en 3D. Abre Flota 3D para explorar los modelos, girarlos y probar colores.',
   'Previous vehicle': 'Vehículo anterior',
   'Next vehicle': 'Vehículo siguiente',
   'Drag to rotate or use the arrow keys': 'Arrastra o usa las flechas para girar',
@@ -30,8 +28,6 @@ const messages: Record<string, string> = {
   'Expand cameras': 'Ampliar cámaras',
   'Show map and cameras': 'Ver mapa y cámaras',
   'Close cameras': 'Cerrar cámaras',
-  'Click a signal or press V to see traffic from its camera. Use the grid to watch all approaches together. The map and cameras share the same simulation clock.':
-    'Toca un semáforo o presiona V para ver el tráfico desde su cámara. Usa el mosaico para ver todos los accesos a la vez. El mapa y las cámaras comparten el reloj de la simulación.',
   'Finished': 'Finalizado',
   'Start': 'Inicio',
   'Stop': 'Detener',
@@ -60,10 +56,6 @@ const messages: Record<string, string> = {
   'Queue example': 'Ejemplo por filas',
   'Side streets': 'Transversales',
   'These settings apply to the entire run, including its initial traffic.': 'Estos ajustes se aplican a toda la prueba, incluido el tráfico inicial.',
-  'Choose a traffic model, seed, duration in seconds and controller. Select ∞ to stop manually. Start runs the simulation. Stop saves the elapsed window, even while paused.':
-    'Elige el modelo de tráfico, la semilla, la duración en segundos y el algoritmo. Usa ∞ para terminar manualmente. Pulsa Inicio para arrancar y Detener para guardar el intervalo transcurrido, incluso en pausa.',
-  'Compare tests all controllers on the same demand. Results lets you revisit saved runs, reuse settings or export a CSV. Timings and arrivals are synthetic.':
-    'Comparar prueba todos los algoritmos con la misma demanda. En Resultados puedes consultar pruebas anteriores, reutilizar ajustes o exportar un CSV. Los tiempos y las llegadas son simulados.',
   'Results and history': 'Resultados e historial',
   'Results': 'Resultados',
   'Compare controllers': 'Comparar algoritmos',
@@ -260,11 +252,16 @@ const messages: Record<string, string> = {
   'Following time': 'Tiempo de separación',
   'Side street demand relative to avenue': 'Demanda transversal respecto a la avenida',
   'Done': 'Listo',
+  'Start interactive tour': 'Iniciar recorrido interactivo',
+  'Help topics': 'Temas de ayuda',
+  'Keyboard shortcuts': 'Atajos de teclado',
+  'Exit tour': 'Salir del recorrido',
+  'Previous': 'Anterior',
+  'Next': 'Siguiente',
+  'Finish tour': 'Finalizar',
+  'The simulation clock pauses while you read. Closing help restores playback.':
+    'El reloj de la simulación se pausa mientras lees. Al cerrar la ayuda, vuelve a su estado anterior.',
   'Using Smart Traffic': 'Cómo usar Smart Traffic',
-  'Choose a Querétaro intersection or a test corridor in the top bar. Select a junction to inspect signals and queues. Drag to pan and scroll or pinch to zoom.':
-    'Elige un cruce de Querétaro o un corredor de prueba en la barra superior. Selecciona el cruce para ver sus fases y filas. Arrastra para moverte y usa la rueda o dos dedos para acercarte.',
-  'Open Aerial photo to see the source image and a Google Maps link. All traffic and signal plans are simulated.':
-    'Abre Foto aérea para ver la imagen original y el enlace a Google Maps. El tránsito y los tiempos de los semáforos son simulados.',
   'Play or pause': 'Reanudar o pausar',
   'Space': 'Espacio',
   'Restart scenario': 'Reiniciar escenario',

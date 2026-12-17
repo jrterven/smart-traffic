@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+import { Activity, ArrowUpRight, BookOpen, ChevronLeft, Keyboard, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity as InfinityIcon, LayoutGrid, Link2, Route, Square,
   createElement, Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, ScanEye, ScanLine,
   Pause, Play, Plus, RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X } from 'lucide'
@@ -25,9 +25,10 @@ import { localizePage, spanish, t } from './locale.ts'
 import { setSitePanel, showPlan, updateSitePanel } from './phasePanel.ts'
 import { cameraDetections } from './render/detections.ts'
 import { CameraPanel } from './cameraPanel.ts'
+import { simulatorHelp } from './help.ts'
 import { fleetViewer } from './fleetViewer.ts'
 
-const icons = { Activity, ArrowUpRight, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
+const icons = { Activity, ArrowUpRight, BookOpen, ChevronLeft, Keyboard, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity: InfinityIcon, LayoutGrid, Link2, Route, Square,
   Download, Gauge, Languages, Layers, LocateFixed, MapPin, Maximize, Minimize, Minus, Moon, PanelRight, Pause, Play, Plus, ScanEye, ScanLine,
   RotateCcw, SlidersHorizontal, StepForward, Sun, Sunset, Timer, X }
@@ -306,7 +307,7 @@ const panel = resultsPanel({
   current: currentResult, locked, reuse: run => void reuse(run), custom: () => userPolicy, notify: toast,
 })
 on('#vehicles', () => settings.showModal())
-on('#help', () => get<HTMLDialogElement>('#guide').showModal())
+const help = simulatorHelp(closeMenus)
 on('#camera-help', () => {
   closeMenus()
   get('#guide-minimum').textContent = MIN_GREEN + ' s'
@@ -315,7 +316,7 @@ on('#camera-help', () => {
   get<HTMLDialogElement>('#camera-guide').showModal()
   get('.camera-guide-body').scrollTop = 0
 })
-document.querySelectorAll('dialog').forEach(dialog => {
+document.querySelectorAll<HTMLDialogElement>('dialog:not(#tour)').forEach(dialog => {
   dialog.querySelector('button')!.onclick = () => dialog.close()
   dialog.onclick = e => {
     const b = dialog.getBoundingClientRect()
@@ -596,7 +597,7 @@ function playbackFraction() {
 }
 
 function frame(now: number) {
-  if (phase === 'running') {
+  if (phase === 'running' && !help.open()) {
     lag += Math.max(0, Math.min(0.25, (now - last) / 1000)) * rate
     const ticks = Math.floor(lag / DT)
     if (ticks > 0) {
@@ -645,4 +646,5 @@ Object.assign(window, { smartTraffic: api })
 configureDuration(preset.seconds)
 cameras.restore(url.searchParams)
 resetTrial(false, false)
+if (url.searchParams.get('tour') === '1') help.start()
 requestAnimationFrame(frame)

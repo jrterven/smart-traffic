@@ -104,6 +104,12 @@ Every test corridor has four independently controlled junctions. Traffic keeps r
 
 ![Night view showing headlights and streetlights](docs/night.webp)
 
+## Help and interactive tour
+
+Open **Help** in the header or press **?**. Expand a topic to read the instructions. **Show me** highlights that control on the simulator. [Start the guided tour in English](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&tour=1) or [open the Spanish tour](https://jrterven.github.io/smart-traffic/?lang=es&site=cerro-blanco-fray-luis&tour=1).
+
+Use **Previous**, **Next** or the arrow keys to move between steps. **Help topics** returns to the guide. Finish the tour or press **Esc** to leave. The clock pauses while you read and resumes only if the trial was running. The walkthrough preserves your seed, camera selection and control settings. Test corridors skip the city phase editor.
+
 ## Controls
 
 | Action | Input |
