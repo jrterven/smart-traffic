@@ -141,12 +141,13 @@
         </section>
         <section class="experiment">
           <h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M12 7h.01M12 12h.01M12 17h.01" stroke-width="3"/><path d="m3 5 2 2M3 10l2 2M3 15l2 2M21 5l-2 2m2 3-2 2m2 3-2 2"/></svg>Signal control<button id="signal-plan" hidden>Phases<i data-icon="ChevronRight"></i></button></h3>
-          <div class="menu-anchor">
+          <div class="menu-anchor policy-selector">
             <button class="field" id="algorithm" data-menu="policies" aria-expanded="false"><i data-icon="Timer"></i><span>Fixed time</span><i data-icon="ChevronDown"></i></button>
+            <button id="camera-help" hidden aria-haspopup="dialog" aria-controls="camera-guide" aria-label="Help with camera counts"><i data-icon="CircleQuestionMark"></i>Help</button>
             <div class="popover" id="policies" hidden></div>
           </div>
           <div id="custom-info" hidden></div>
-          <div id="camera-info" hidden>After 5 s, checks every 0.5 s for an empty green and a queue at red. Works with cameras closed. Use Compare to test against fixed time.</div>
+          <div id="camera-info" hidden>Shortens green when the road is empty and traffic is waiting at red. Works with the cameras closed.</div>
           <div data-slider="avenueGreen"></div>
           <div data-slider="crossGreen"></div>
           <div data-slider="turnGreen" hidden></div>
@@ -222,6 +223,29 @@
       <div data-slider="headway"></div>
       <div data-slider="sideDemand"></div>
       <div class="dialog-buttons"><button class="action primary" id="apply">Done</button></div>
+    </dialog>
+    <dialog id="camera-guide" aria-labelledby="camera-guide-title">
+      <div class="dialog-title">
+        <h2 id="camera-guide-title"><i data-icon="Cctv"></i>How camera counts control green</h2>
+        <button class="icon-button" aria-label="Close" autofocus><i data-icon="X"></i></button>
+      </div>
+      <div class="camera-guide-body">
+        <p>Each simulated camera counts visible vehicles approaching or waiting at its stop line. It ignores crossing and departing traffic. Turn on Detections to see the counts. The algorithm also works with the feeds closed.</p>
+        <dl>
+          <div><dt>Minimum green</dt><dd id="guide-minimum"></dd></div>
+          <div><dt>Check interval</dt><dd id="guide-interval"></dd></div>
+          <div><dt>Yellow light</dt><dd id="guide-yellow"></dd></div>
+        </dl>
+        <h3>When does green end early?</h3>
+        <p>After the minimum, every approach with a green light must be empty and at least one vehicle must be visibly stopped at red. A vehicle counts as stopped below 0.5 m/s.</p>
+        <p class="camera-example">At Cerro Blanco, suppose green is set to 17 s. At 8 s, the last car clears the stop line and three cars are waiting at red. Yellow starts 9 s early.</p>
+        <h3>What happens at the green limit?</h3>
+        <p>At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. If a red turn arrow shares a camera with a green light, a stopped vehicle can also trigger a change because the camera cannot tell who will turn.</p>
+        <h3>Which direction goes next?</h3>
+        <p>After yellow, all lights stay red for at least one second and until the junction is clear. The next phase follows the configured order, including protected turns. Even an empty phase gets its minimum green.</p>
+        <h3><i data-icon="ChartColumn"></i>Compare with fixed time</h3>
+        <p>Choose a seed, traffic density and duration, then select Compare. Both controllers receive the same arrivals. Check vehicles per road, blocked arrivals and total stopped time.</p>
+      </div>
     </dialog>
     <dialog id="guide">
       <div class="dialog-title"><h2>Using Smart Traffic</h2><button class="icon-button" aria-label="Close"><i data-icon="X"></i></button></div>

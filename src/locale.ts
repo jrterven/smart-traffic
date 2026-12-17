@@ -205,8 +205,29 @@ const messages: Record<string, string> = {
   'Offset signals for eastbound traffic': 'Coordina los semáforos hacia el este',
   'Camera counts': 'Por cámaras',
   'End an empty green when another approach has a stopped vehicle': 'Cambia si el verde está vacío y hay vehículos detenidos en rojo',
-  'After 5 s, checks every 0.5 s for an empty green and a queue at red. Works with cameras closed. Use Compare to test against fixed time.':
-    'Tras 5 s, revisa cada 0.5 s si el acceso en verde está vacío y hay fila en rojo. Funciona con las cámaras cerradas. Usa Comparar para probarlo frente a tiempos fijos.',
+  'Help': 'Ayuda',
+  'Help with camera counts': 'Ayuda del algoritmo por cámaras',
+  'Shortens green when the road is empty and traffic is waiting at red. Works with the cameras closed.':
+    'Acorta el verde si el acceso está vacío y hay vehículos esperando en rojo. Funciona con las cámaras cerradas.',
+  'How camera counts control green': 'Cómo funciona el control por cámaras',
+  'Each simulated camera counts visible vehicles approaching or waiting at its stop line. It ignores crossing and departing traffic. Turn on Detections to see the counts. The algorithm also works with the feeds closed.':
+    'Cada cámara cuenta los vehículos visibles que se acercan o esperan en su acceso. Excluye a quienes cruzan de lado o se alejan. Activa Detecciones para ver los conteos. El algoritmo funciona con las cámaras cerradas.',
+  'Minimum green': 'Verde mínimo',
+  'Check interval': 'Revisión cada',
+  'When does green end early?': '¿Cuándo se acorta el verde?',
+  'After the minimum, every approach with a green light must be empty and at least one vehicle must be visibly stopped at red. A vehicle counts as stopped below 0.5 m/s.':
+    'Tras el verde mínimo, cambia a amarillo si todos los accesos en verde están vacíos y se ve al menos un vehículo detenido en rojo. Cuenta como detenido si avanza a menos de 0.5 m/s.',
+  'At Cerro Blanco, suppose green is set to 17 s. At 8 s, the last car clears the stop line and three cars are waiting at red. Yellow starts 9 s early.':
+    'Ejemplo en Cerro Blanco con 17 s de verde. A los 8 s pasa el último auto y hay tres detenidos en rojo. El amarillo empieza 9 s antes.',
+  'What happens at the green limit?': '¿Qué pasa al llegar al límite de verde?',
+  'At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. If a red turn arrow shares a camera with a green light, a stopped vehicle can also trigger a change because the camera cannot tell who will turn.':
+    'Un vehículo visible en rojo activa el cambio aunque siga en movimiento y aún haya tráfico en verde. Si nadie más necesita pasar, se mantiene el verde. Si una flecha roja comparte cámara con un verde, un auto detenido también puede activar el cambio porque la cámara no sabe si va a dar vuelta.',
+  'Which direction goes next?': '¿Qué sentido sigue?',
+  'After yellow, all lights stay red for at least one second and until the junction is clear. The next phase follows the configured order, including protected turns. Even an empty phase gets its minimum green.':
+    'Tras el amarillo, todos los semáforos quedan en rojo al menos un segundo y hasta que se despeje el cruce. Se respetan el orden de las fases y las vueltas protegidas. Incluso una fase vacía recibe su verde mínimo.',
+  'Compare with fixed time': 'Comparar con tiempos fijos',
+  'Choose a seed, traffic density and duration, then select Compare. Both controllers receive the same arrivals. Check vehicles per road, blocked arrivals and total stopped time.':
+    'Elige semilla, densidad y duración. Pulsa Comparar para repetir las mismas llegadas. Revisa los vehículos por vialidad, las entradas bloqueadas y el tiempo total de detención.',
   'Vehicle actuated': 'Por demanda',
   'Switch based on approaching vehicles': 'Ajusta las fases según los vehículos que se acercan',
   'Custom controller': 'Control personalizado',

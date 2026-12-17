@@ -70,7 +70,7 @@ The example passes 326 unique vehicles with both fixed timing and vehicle actuat
 
 ### Compare camera counts with fixed time
 
-Open the [Centro Sur trial](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&controller=camera&model=urban&seed=42&density=20&seconds=300) and press **Compare**. The first two rows use the same arrival stream and signal plan. Select either row to inspect the approaches or replay it. To watch the decisions, choose **Camera counts** under **Signal control**, turn on **Detections** and press **Start**. The controller also works with the feeds closed.
+Open the [Centro Sur trial](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&controller=camera&model=urban&seed=42&density=20&seconds=300) and press **Compare**. The first two rows use the same arrival stream and signal plan. Select either row to inspect the approaches or replay it. To watch the decisions, choose **Camera counts** under **Signal control**, turn on **Detections** and press **Start**. The controller also works with the feeds closed. Click **Help** beside **Camera counts** for the decision rules, current yellow duration and a worked example. Opening the guide leaves playback unchanged.
 
 After five seconds of green, the controller checks every half second. If all green approaches are empty and a red approach has a visible stopped vehicle, it requests the next phase. The configured green times limit how long competing traffic waits for a phase change. The signal keeps its usual order, yellow and clearance intervals. See the [decision rules](docs/controllers.md#camera-count-controller).
 

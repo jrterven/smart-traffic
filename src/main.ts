@@ -8,7 +8,8 @@ import { corridors, scenarios } from './sim/network.ts'
 import { firstSite, flights, satellite, siteIds } from './sim/queretaro.ts'
 import { loadPhoto } from './render/site.ts'
 import type { ScenarioId } from './sim/network.ts'
-import { DT, HZ, light } from './sim/signals.ts'
+import { DT, HZ, light, MIN_GREEN } from './sim/signals.ts'
+import { SAMPLE_TICKS } from './sim/cameraControl.ts'
 import type { Controller } from './sim/signals.ts'
 import { advanceTrial, controllers, durationTicks, result, usesGreenLimit } from './sim/backtest.ts'
 import type { Policy, CustomPolicy, Result } from './sim/backtest.ts'
@@ -147,7 +148,7 @@ function selectOption(parent: string, id: string) {
 function pickPolicy(key: Policy) {
   policy = key
   sim.controller = key === 'custom' && userPolicy ? userPolicy.fn : controllers[key]
-  get('#camera-info').hidden = key !== 'camera'
+  get('#camera-info').hidden = get('#camera-help').hidden = key !== 'camera'
   get('#algorithm svg:first-child').replaceWith(icon(key === 'camera' ? 'Cctv' : 'Timer'))
   get('#algorithm span').textContent = t(policies[key][0])
   selectOption('#policies', key)
@@ -306,6 +307,14 @@ const panel = resultsPanel({
 })
 on('#vehicles', () => settings.showModal())
 on('#help', () => get<HTMLDialogElement>('#guide').showModal())
+on('#camera-help', () => {
+  closeMenus()
+  get('#guide-minimum').textContent = MIN_GREEN + ' s'
+  get('#guide-interval').textContent = SAMPLE_TICKS / HZ + ' s'
+  get('#guide-yellow').textContent = sim.settings.yellow + ' s'
+  get<HTMLDialogElement>('#camera-guide').showModal()
+  get('.camera-guide-body').scrollTop = 0
+})
 document.querySelectorAll('dialog').forEach(dialog => {
   dialog.querySelector('button')!.onclick = () => dialog.close()
   dialog.onclick = e => {
@@ -334,7 +343,7 @@ function setPhase(next: Phase) {
   get('#stop').hidden = get('#lock-note').hidden = !inTrial
   get('#progress').hidden = !inTrial || manual
   document.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
-    '.experiment input, .experiment button:not(#signal-plan,.open-fleet), #settings input, #scenario, #reset, #restart'
+    '.experiment input, .experiment button:not(#signal-plan,#camera-help,.open-fleet), #settings input, #scenario, #reset, #restart'
   ).forEach(control => control.disabled = inTrial)
   duration.disabled = manual || inTrial
   get<HTMLButtonElement>('#compare').disabled = inTrial || (manual && phase !== 'finished')

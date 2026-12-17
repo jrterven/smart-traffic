@@ -5,7 +5,7 @@ import { greenTime, HZ, MIN_GREEN } from './signals.ts'
 import type { Controller } from './signals.ts'
 import type { TrafficSimulation } from './simulation.ts'
 
-const SAMPLE_TICKS = HZ / 2
+export const SAMPLE_TICKS = HZ / 2
 
 // Each run owns its sensors. Sample the last completed physics tick, never
 // the interpolated display or a different simulation open in the browser.
