@@ -28,7 +28,15 @@ Each incoming direction has a virtual camera on the signal across the junction. 
 
 The map and feeds use the same vehicle positions, signal phases, lighting and simulation clock. Pause or step one second to compare views. Switching cameras leaves the run and its results intact. The URL remembers the camera or grid and the junction, and reopens the scenario at time zero.
 
-Camera placement, vehicles and streetscape are synthetic. The renderer projects the simulated road geometry and uses a depth buffer to determine which parts of vehicles are visible. The clock, signal indicators and street names sit outside the image canvas. This release supports viewing only. There is no image recognition or camera input to controllers.
+Camera placement, vehicles and streetscape are synthetic. The renderer projects the simulated road geometry and uses a depth buffer to determine which parts of vehicles are visible. The clock, signal indicators and street names sit outside the image canvas. The camera data comes from the simulator. Signal policies still use the existing controller interface.
+
+### Simulated detections
+
+Click the scan icon beside **Cameras** or toggle **Detections** in the camera header. Each feed outlines visible vehicles approaching or waiting at its signal, including drivers waiting to turn. The count drops as the front bumper reaches the stop bar. The camera selector shows the current count for every incoming direction at the selected junction.
+
+[![Incoming traffic outlined in camera 04, with a crossing car and a departing car left unmarked](docs/detections.webp)](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=4&seed=42&detections=1)
+
+Try camera 04 at Cerro Blanco × Fray Luis de León with seed 42. The red car crossing the intersection and the blue car heading away are outside the count. Call `window.smartTraffic.cameraDetections()` for the [per-camera observations and bounding boxes](docs/controllers.md#camera-observations), even with the panel closed.
 
 ## 3D fleet
 

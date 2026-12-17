@@ -2,7 +2,7 @@ import { coordinates, LINE, WIDTH } from '../sim/network.ts'
 import type { Approach, Lane, Network, Stop } from '../sim/network.ts'
 import type { Pose } from '../sim/queretaro.ts'
 import type { TrafficSimulation } from '../sim/simulation.ts'
-import { fleetPose } from './fleet/traffic.ts'
+import { fleetPose, type FleetPose } from './fleet/traffic.ts'
 
 // Sample once for the entire mosaic, including turns and rear clearance.
 export function cameraTraffic(sim: TrafficSimulation, fraction: number) {
@@ -91,17 +91,38 @@ export function camerasAt(net: Network, junction: number): Camera[] {
   return views
 }
 
+// Share the renderer's broad phase with simulated detection. A vehicle
+// straddling a frame edge can still cover part of the image.
+export function cameraDepth(camera: Camera, pose: FleetPose) {
+  const {near, far, focal, cos, sin, height} = camera.lens
+  const dx = pose.x-camera.x, dy = pose.y-camera.y
+  const depth = dx*camera.dx + dy*camera.dy
+  // Allow for a tall vehicle entering the bottom edge of the frame.
+  const margin = pose.vehicle.length / 2 + 1.5
+  if (depth < Math.max(1, near * 0.55 - margin) || depth > far + margin) return undefined
+  const halfWidth = W / 2 * ((depth + margin) * cos + height * sin) / focal
+  if (Math.abs(dy*camera.dx-dx*camera.dy) > halfWidth + margin) return undefined
+  return depth
+}
+
 // Pinhole projection in a fixed 16:9 frame. The map and ground plane use
 // metres east and south, with z measured upwards from the asphalt.
 export type Pixel = [number, number]
 
 export function project(cam: Camera, x: number, y: number, z = 0): Pixel {
+  const [px, py] = projectDepth(cam, x, y, z)
+  return [px, py]
+}
+
+// The pixel scale is proportional to reciprocal depth, so it can be
+// linearly interpolated across projected triangles.
+export function projectDepth(cam: Camera, x: number, y: number, z: number): [number, number, number] {
   const {focal, sin, cos, height} = cam.lens
   const u = x - cam.x, v = y - cam.y
   const forward = cam.dx * u + cam.dy * v
   const scale = focal / Math.max(0.1, forward * cos + (height - z) * sin)
   return [W / 2 + (cam.dx * v - cam.dy * u) * scale,
-    H / 2 + ((height - z) * cos - forward * sin) * scale]
+    H / 2 + ((height - z) * cos - forward * sin) * scale, scale]
 }
 
 // Intersection of a pixel ray with the road. A scanline has constant depth.

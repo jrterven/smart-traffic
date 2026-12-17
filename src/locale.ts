@@ -15,6 +15,12 @@ const messages: Record<string, string> = {
   'Automatic rotation': 'Giro automático',
   'These vehicles are original interpretations of real models. Changing the preview color leaves traffic unchanged.':
     'Son interpretaciones de modelos reales. El color que elijas aquí solo cambia la vista previa.',
+  'Detections': 'Detecciones',
+  'Detect approaching vehicles': 'Detectar vehículos que se acercan al semáforo',
+  'vehicle': 'vehículo',
+  'vehicles': 'vehículos',
+  'Turn on Detections to outline and count visible vehicles approaching or waiting at each signal. Crossing and departing traffic is excluded.':
+    'Activa Detecciones para enmarcar y contar los vehículos visibles que se acercan o esperan en cada semáforo. Se excluye el tráfico transversal y de salida.',
   'Cameras': 'Cámaras',
   'Signal cameras': 'Cámaras de semáforos',
   'Signal cameras (V)': 'Cámaras de semáforos (V)',

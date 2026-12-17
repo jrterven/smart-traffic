@@ -1,4 +1,5 @@
-import { CornerUpLeft, CornerUpRight, createElement, LayoutGrid, Maximize, Minimize, Square } from 'lucide'
+import { CornerUpLeft, CornerUpRight, createElement, LayoutGrid, Maximize, Minimize, ScanLine, Square } from 'lucide'
+import { detectVehicles, type Detection } from './render/detections.ts'
 import { t } from './locale.ts'
 import { light } from './sim/signals.ts'
 import type { Signal } from './sim/signals.ts'
@@ -75,7 +76,44 @@ function createFeed(cam: Camera, street: string, choose: () => void, activate: (
   button.setAttribute('aria-label', label)
   button.onclick = choose
 
+  // Keep overlays separate from the raw video. Percentages track the same
+  // sensor coordinates in a tile, a focused feed and the expanded panel.
+  const boxes = document.createElement('div')
+  boxes.className = 'detection-boxes'
+  boxes.ariaHidden = 'true'
+  const count = document.createElement('span')
+  count.className = 'feed-count'
+  const total = document.createElement('b')
+  const unit = document.createElement('span')
+  count.append(createElement(ScanLine),total,unit)
+  const compact = document.createElement('em')
+  compact.className = 'picker-count'
+  button.insertBefore(compact,status.el)
+  tile.append(boxes,count)
+  compact.hidden = count.hidden = true
+
   return {cam, tile, button, context, label,
+    showDetections(items?: Detection[]) {
+      if (!items && count.hidden) return
+      if (count.hidden || !items) compact.hidden = count.hidden = !items
+      const size = items?.length ?? 0
+      const noun = t(size === 1 ? 'vehicle' : 'vehicles')
+      const description = label + (items ? ' · ' + size + ' ' + noun : '')
+      if (button.ariaLabel !== description) button.ariaLabel = description
+      const title = description + (tile.title === label ? '' : ' · ' + tile.title)
+      if (tile.ariaLabel !== title) tile.ariaLabel = title
+      if (items && total.textContent !== String(size)) {
+        compact.textContent = total.textContent = String(size)
+        unit.textContent = noun
+      }
+      while (boxes.childElementCount > (tile.hidden ? 0 : size)) boxes.lastChild!.remove()
+      if (tile.hidden) return
+      items?.forEach(({vehicleId,box}, i) => {
+        const rect = (boxes.children.item(i) ?? boxes.appendChild(document.createElement('i'))) as HTMLElement
+        if (rect.dataset.vehicle !== String(vehicleId)) rect.dataset.vehicle = String(vehicleId)
+        rect.style.cssText = `left:${100*box.x/W}%;top:${100*box.y/H}%;width:${100*box.width/W}%;height:${100*box.height/H}%`
+      })
+    },
     update(signal: Signal, stamp: string) {
       if (time.textContent !== stamp) time.textContent = stamp
       indicator.update(signal)
@@ -93,6 +131,7 @@ export class CameraPanel {
   private selected = 1
   private grid = false
   private large = false
+  private detecting = false
   private mode?: Lighting
   private road?: ImageData
   private lastTick = -1
@@ -103,6 +142,14 @@ export class CameraPanel {
     onRendererChange(() => this.invalidate())
     this.changed = changed
     byId('cameras').onclick = () => this.toggle()
+    byId('detections').onclick = byId('camera-detections').onclick = () => {
+      this.detecting = !this.open || !this.detecting
+      if (!this.open) this.toggle()
+      else {
+        this.syncDetections()
+        this.changed()
+      }
+    }
     byId('camera-close').onclick = () => this.toggle()
     byId('camera-size').onclick = () => this.expand()
     byId('camera-grid').onclick = () => this.choose(this.selected, !this.grid)
@@ -112,9 +159,16 @@ export class CameraPanel {
 
   get open() { return !this.panel.hidden }
 
+  private syncDetections() {
+    const pressed = String(this.open && this.detecting)
+    byId('detections').ariaPressed = byId('camera-detections').ariaPressed = pressed
+    this.invalidate()
+  }
+
   restore(params: URLSearchParams) {
     const camera = params.get('camera')
     if (camera !== 'grid' && !/^[1-4]$/.test(camera ?? '')) return
+    this.detecting = params.get('detections') === '1'
     const id = Number(params.get('junction')) - 1
     this.show(this.view.sim.network.junctions[id]?.id ?? 0, Number(camera) || 1, camera === 'grid', false)
   }
@@ -122,6 +176,7 @@ export class CameraPanel {
   writeURL(params: URLSearchParams) {
     if (!this.open) return
     params.set('camera', this.grid ? 'grid' : String(this.selected))
+    if (this.detecting) params.set('detections', '1')
     if (!this.junction.hidden) params.set('junction', String(Number(this.junction.value) + 1))
   }
 
@@ -135,6 +190,7 @@ export class CameraPanel {
     document.body.classList.remove('camera-open', 'show-panel')
     byId('cameras').ariaPressed = 'false'
     this.panel.hidden = true
+    this.syncDetections()
     this.view.cameras = []
     byId('camera-feeds').replaceChildren()
     byId('camera-picker').replaceChildren()
@@ -170,6 +226,7 @@ export class CameraPanel {
   private show(id: number, selected: number, grid: boolean, notify = true) {
     const net = this.view.sim.network
     this.panel.hidden = false
+    this.syncDetections()
     document.body.classList.remove('show-panel')
     document.body.classList.add('camera-open')
     byId('cameras').ariaPressed = 'true'
@@ -234,6 +291,7 @@ export class CameraPanel {
     for (const feed of this.feeds) {
       const {cam, tile, context} = feed
       feed.update(sim.signals[cam.junction], stamp)
+      feed.showDetections(this.detecting ? detectVehicles(cam,traffic,fraction) : undefined)
       if (tile.hidden) continue
       feed.background ??= cameraScene(sim.network, cam, this.road, images, mode)
       renderFeed(context, feed.background, cam, traffic, mode, sim.time % 0.8 < 0.4, fraction)

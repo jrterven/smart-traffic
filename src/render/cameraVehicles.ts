@@ -1,5 +1,5 @@
 import { DT } from '../sim/signals.ts'
-import { H, project, W } from './cameras.ts'
+import { cameraDepth, H, project, W } from './cameras.ts'
 import type { Camera } from './cameras.ts'
 import { glow } from './terrain.ts'
 import type { Context, Lighting } from './terrain.ts'
@@ -13,15 +13,9 @@ export function renderFeed(c: Context, background: HTMLCanvasElement, camera: Ca
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0)
   c.drawImage(background, 0, 0, W, H)
   const visible: Instance[] = []
-  const {near, far, focal, cos, sin, height} = camera.lens
   for (const pose of traffic) {
-    const dx = pose.x-camera.x, dy = pose.y-camera.y
-    const depth = dx*camera.dx + dy*camera.dy
-    // Allow for a tall vehicle entering the bottom edge of the frame.
-    const margin = pose.vehicle.length / 2 + 1.5
-    if (depth < Math.max(1, near * 0.55 - margin) || depth > far + margin) continue
-    const halfWidth = W / 2 * ((depth + margin) * cos + height * sin) / focal
-    if (Math.abs(dy*camera.dx-dx*camera.dy) > halfWidth + margin) continue
+    const depth = cameraDepth(camera, pose)
+    if (depth === undefined) continue
     const {vehicle:v,x,y,angle,model,color} = pose
     const roll = (v.distance - (1-fraction)*v.speed*DT) / model.radius
     let steer = 0
