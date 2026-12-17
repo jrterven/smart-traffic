@@ -149,7 +149,7 @@
           </div>
           <div id="custom-info" hidden></div>
           <div id="camera-info" hidden>Shortens green when the road is empty and traffic is waiting at red. Works with the cameras closed.</div>
-          <strong id="green-limit" hidden>Maximum green with demand on red</strong>
+          <strong id="green-limit" hidden>Change threshold with demand on red</strong>
           <div data-slider="avenueGreen"></div>
           <div data-slider="crossGreen"></div>
           <div data-slider="turnGreen" hidden></div>
@@ -242,9 +242,9 @@
         </dl>
         <h3>When does green end early?</h3>
         <p>After the minimum, every approach with a green light must be empty and at least one vehicle must be visibly stopped at red. A vehicle counts as stopped below 0.5 m/s.</p>
+        <h3>What happens at the change threshold?</h3>
+        <p>At the threshold, any visible arrival on red triggers a change request, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.</p>
         <p class="camera-example" id="guide-example"></p>
-        <h3>What happens at the green limit?</h3>
-        <p>At the limit, any visible arrival on red triggers a change, even if it is moving and green still has traffic. Without competing demand, green continues. For a red left arrow on an otherwise green approach, only a stopped vehicle in a lane that allows that turn can request a change. The camera cannot tell who will turn.</p>
         <h3>Which direction goes next?</h3>
         <p>After yellow, all lights stay red for at least one second and until the junction is clear. The next phase follows the configured order, including protected turns. Even an empty phase gets its minimum green.</p>
         <h3><i data-icon="ChartColumn"></i>Compare with fixed time</h3>

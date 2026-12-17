@@ -175,7 +175,7 @@ function render(run: Result) {
     ...(!legacy && plan.some(p => p.left) ? {[site?.northEntryOnly ? 'Left turns from south Pasteur' : 'Left turns from inner lane']: s.leftTurns + '%'} : {}),
     ...(extraGreen && !s.schedule ? {'Green with turn arrow': s.turnGreen + ' s'} : {}),
     ...(site ? {'Flashing green': s.flashingGreen + ' s'} : {}),
-    [s.schedule ? 'Custom plan' : usesGreenLimit(run.policy) ? 'Green limits / yellow' : 'Green times / yellow']: times(run),
+    [s.schedule ? 'Custom plan' : usesGreenLimit(run.policy) ? 'Change thresholds / yellow' : 'Green times / yellow']: times(run),
     'Demand checksum': m.demandId,
   }
   get('report').replaceChildren(...Object.entries(details).map(([name, value]) => {

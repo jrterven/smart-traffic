@@ -8,7 +8,7 @@ import { corridors, scenarios } from './sim/network.ts'
 import { firstSite, flights, satellite, siteIds } from './sim/queretaro.ts'
 import { loadPhoto } from './render/site.ts'
 import type { ScenarioId } from './sim/network.ts'
-import { DT, HZ, light, MIN_GREEN } from './sim/signals.ts'
+import { currentPhase, DT, greenTime, HZ, light, MIN_GREEN } from './sim/signals.ts'
 import { SAMPLE_TICKS } from './sim/cameraControl.ts'
 import type { Controller } from './sim/signals.ts'
 import { advanceTrial, controllers, durationTicks, result, usesGreenLimit } from './sim/backtest.ts'
@@ -100,7 +100,7 @@ function updateSlider(name: SliderKey) {
     note.hidden = !site
     note.textContent = t(!value ? 'Green goes directly to yellow.' : policy === 'fixed'
       ? 'Included in the green time. Set to 0 to disable.'
-      : 'Flashing starts when a change is requested. Yellow follows. Set to 0 to disable.')
+      : 'Flashing adds to green time after a change request. Yellow follows. Set to 0 to disable.')
     input.setAttribute('aria-describedby','flash-note')
   }
 }
@@ -324,11 +324,12 @@ on('#camera-help', () => {
   get('#guide-interval').textContent = SAMPLE_TICKS / HZ + ' s'
   get('#guide-yellow').textContent = sim.settings.yellow + ' s'
   const warning = sim.settings.flashingGreen
+  const threshold = greenTime(currentPhase(sim.signals[0]),sim.settings)
   get('#guide-example').textContent = spanish
-    ? 'Si se solicita el cambio a los 8 s, ' + (warning ? 'el verde parpadea durante ' + warning + ' s y ' : '') +
-      'el amarillo empieza a los ' + (8 + warning) + ' s.'
-    : 'If a change is requested at 8 s, ' + (warning ? 'green flashes for ' + warning + ' s and ' : '') +
-      'yellow starts at ' + (8 + warning) + ' s.'
+    ? 'Si se solicita el cambio a los ' + threshold + ' s, ' + (warning ? 'el verde parpadea durante ' + warning + ' s y ' : '') +
+      'el amarillo empieza a los ' + (threshold + warning) + ' s.'
+    : 'If a change is requested at ' + threshold + ' s, ' + (warning ? 'green flashes for ' + warning + ' s and ' : '') +
+      'yellow starts at ' + (threshold + warning) + ' s.'
   get<HTMLDialogElement>('#camera-guide').showModal()
   get('.camera-guide-body').scrollTop = 0
 })

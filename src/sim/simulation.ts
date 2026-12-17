@@ -119,6 +119,12 @@ export class TrafficSimulation {
   get controller(): Controller { return this.activeController }
   set controller(source: ControllerSource) {
     this.activeController = typeof source === 'function' ? source : source.forSimulation(this)
+    if (this.tick === 0) this.previewWarning()
+  }
+  private previewWarning() {
+    for (const signal of this.signals) {
+      signal.flashTicks = this.controller === fixed ? fixedFlashTicks(signal,this.settings) : 0
+    }
   }
   vehicles: Vehicle[] = []
   signals: Signal[] = []
@@ -190,9 +196,7 @@ export class TrafficSimulation {
       signal.plan = schedule.phases
       signal.axis = schedule.phases[signal.index].axis
     }
-    for (const signal of this.signals) {
-      signal.flashTicks = this.controller === fixed ? fixedFlashTicks(signal,this.settings) : 0
-    }
+    this.previewWarning()
     this.completed = 0
     this.admitted = 0
     this.blocked = 0
@@ -282,8 +286,13 @@ export class TrafficSimulation {
     const requests = states.map((state, i) => this.tick < 0 ? fixed({...state, timing}) : actions?.[i] ?? this.controller(state))
     if (requests.some(a => a !== 'avenue' && a !== 'cross' && a !== 'next')) throw new TypeError('Expected avenue, cross or next.')
     this.frameEntries.length = 0
-    this.signals.forEach((s, i) => advance(s, requests[i], timing, occupied[i],
-      this.tick < 0 || (this.controller === fixed && actions?.[i] === undefined)))
+    this.signals.forEach((s, i) => {
+      // A first-tick override replaces the fixed preview. Once playback has
+      // advanced, even an explicit hold must respect a committed warning.
+      if (this.tick === 0 && actions?.[i] !== undefined) s.flashTicks = 0
+      advance(s, requests[i], timing, occupied[i],
+        this.tick < 0 || (this.controller === fixed && actions?.[i] === undefined))
+    })
     for (const group of this.groups) group.length = 0
     for (const v of this.vehicles) this.groups[v.lane.id].push(v)
     for (const group of this.groups) group.sort((a, b) => b.position - a.position)

@@ -4,7 +4,7 @@ Return the current axis to hold the current phase or `'next'` to advance through
 
 ## Try a policy in the live simulator
 
-Open [Smart Traffic](https://jrterven.github.io/smart-traffic/) and use your browser's developer console. This example holds the current green while it has more traffic, with a 20 second limit when the other approach has demand.
+Open [Smart Traffic](https://jrterven.github.io/smart-traffic/) and use your browser's developer console. This example holds the current green while it has more traffic, requesting a change at 20 seconds when the other approach has demand.
 
 ```js
 const traffic = window.smartTraffic
@@ -55,8 +55,8 @@ The detector projects the full vehicle meshes and requires at least four visible
 Select **Camera counts** or set `controller=camera` in a replay URL. For a headless run, pass `controllers.camera` from [backtest.ts](../src/sim/backtest.ts) as the third argument to `new TrafficSimulation(scenario, settings, controllers.camera)`. Each trial binds its own [camera controller](../src/sim/cameraControl.ts) to its junctions. It samples the latest completed physics tick with the same visibility test as the feeds. Browser interpolation, playback speed and panel visibility do not enter the decision.
 
 - Starting at five seconds of green, check every ten ticks (0.5 s). Combine all cameras served by the active phase. An opposite direction on the same street can have its own red light.
-- Before the configured green duration, request `'next'` only if every served camera is empty and a red approach sees at least one vehicle moving below 0.5 m/s. A moving arrival on green keeps the phase active.
-- At or after that duration, any visible arrival on red can request a change. If a red left arrow shares the camera with a green signal, only a stopped vehicle in a lane connected to that turn can request it. A shared lane can still contain a through driver. The controller uses visible lane IDs and speed without reading driver intent. With no competing demand, keep green and continue sampling.
+- Before the configured change threshold, request `'next'` only if every served camera is empty and a red approach sees at least one vehicle moving below 0.5 m/s. A moving arrival on green keeps the phase active.
+- At or after that threshold, any visible arrival on red can request a change. If a red left arrow shares the camera with a green signal, only a stopped vehicle in a lane connected to that turn can request it. A shared lane can still contain a through driver. The controller uses visible lane IDs and speed without reading driver intent. With no competing demand, keep green and continue sampling.
 - Advance one phase at a time, preserving the configured order, protected turns, yellow and all-red clearance. The next phase can be empty and still receives its minimum green.
 
 ## Controller contract
@@ -88,7 +88,7 @@ Legacy axis requests still work. `'avenue'` refers to the first named street and
 
 Each detector reports `approaching` (vehicles within 45 m of their next stop line), `queued` (the subset moving below 0.5 m/s) and `wait` (the sum of those approaching vehicles' accumulated stop time across their trips since trial start). Vehicles already inside the junction are excluded.
 
-A change request during green takes effect after a minimum green of five seconds. At Querétaro sites, a controller request starts a flashing warning before yellow. The built-in fixed plan schedules the warning inside its green duration. Configure `flashingGreen` in settings or the URL with an integer from 0 to 5 seconds (default 2 in Querétaro, always 0 in test corridors). Use 0 for pre-flashing trials. The outgoing group turns yellow for the configured duration, then all approaches remain red for at least one second and until the controlled area clears. Requests during this transition cannot interrupt it. A vehicle that is too close to stop at the onset of yellow can proceed if downstream space is available. A controller can hold a green indefinitely. Implement a maximum wait or service rule in your policy if you need one.
+A change request during green takes effect after a minimum green of five seconds. At Querétaro sites, a controller request starts a flashing warning before yellow. The built-in fixed plan schedules the warning inside its green duration. Configure `flashingGreen` in settings or the URL with an integer from 0 to 5 seconds (default 2 in Querétaro, always 0 in test corridors). Complete replay links generated before this option existed load with 0 seconds. Short links use the site default. To replay an older partial link, add `flashingGreen=0`. The outgoing group turns yellow for the configured duration, then all approaches remain red for at least one second and until the controlled area clears. Requests during this transition cannot interrupt it. A vehicle that is too close to stop at the onset of yellow can proceed if downstream space is available. A controller can hold a green indefinitely. Implement a maximum wait or service rule in your policy if you need one.
 
 ## Run without a browser
 
@@ -113,7 +113,7 @@ console.log(env.metrics())
 
 - `new TrafficSimulation(scenario, settings, controller)` creates a run. Use a [city site ID](queretaro.md#site-catalog) or `central`, `park`, `market` and `garden`. Settings and controller are optional. The constructor defaults to `central` for compatibility. The browser opens `constituyentes-pasteur` by default.
 - `reset(seed, warmupSeconds)` returns fresh observations. The default 48 second warmup uses a staggered fixed-time plan for every controller. Use `reset(42, 0)` for an empty road starting on the first movement at a city junction. Counters and vehicle waits reset at simulation time zero.
-- `step()` advances one tick (0.05 s). `step(actions)` applies one request per junction in observation order, for example `step(['cross'])` at a city site. An omitted entry uses the configured controller. Hold requests over multiple ticks to choose a longer decision interval.
+- `step()` advances one tick (0.05 s). `step(actions)` applies one request per junction in observation order, for example `step(['cross'])` at a city site. An omitted entry uses the configured controller. At reset the fixed plan can preview a warning left over from warmup. An explicit action on the first tick replaces that preview. Once the simulation advances, a committed warning runs to completion. Hold requests over multiple ticks to choose a longer decision interval.
 - `observe()` returns independent snapshots. `metrics()` reports network statistics. The engine has no dependency on the DOM or wall clock.
 
 ## Traffic models
@@ -133,7 +133,7 @@ Each lane has a seeded random stream. Every candidate draws its type, paint, spe
 
 On eligible lanes, `turns` is the percentage of vehicles turning right from the outside lane and `leftTurns` controls left turns from the inner lane. Both default to 25%. The south approach at Zaragoza × Luis Pasteur must turn, so the remaining share there turns right. Arrival checksums include the chosen maneuver.
 
-An optional `schedule` in settings or the URL lists one-based default phase IDs and green seconds in order. For example, `schedule=2-18_1-37_3-26_4-18` at Cerro Blanco serves phase 2 for 18 seconds, then 1 for 37, 3 for 26 and 4 for 18. Each phase must occur exactly once and durations must be integers from 5 to 180. Invalid URLs fall back to the site plan. The engine rejects invalid explicit schedules. Customized trials retain the active movement and elapsed time from warmup. Fixed time uses the green overrides as durations. Camera counts and vehicle actuation use them as limits when other approaches have demand. Other policies receive the reordered groups and choose when to advance.
+An optional `schedule` in settings or the URL lists one-based default phase IDs and green seconds in order. For example, `schedule=2-18_1-37_3-26_4-18` at Cerro Blanco serves phase 2 for 18 seconds, then 1 for 37, 3 for 26 and 4 for 18. Each phase must occur exactly once and durations must be integers from 5 to 180. Invalid URLs fall back to the site plan. The engine rejects invalid explicit schedules. Customized trials retain the active movement and elapsed time from warmup. Fixed time uses the green overrides as durations. Camera counts and vehicle actuation use them as thresholds for requesting a change when other approaches have demand. For example, a request at 17 seconds followed by 2 seconds of flashing starts yellow at 19 seconds. Other policies receive the reordered groups and choose when to advance.
 
 ## Reproduce a comparison
 

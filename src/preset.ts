@@ -30,6 +30,12 @@ export type SliderKey = keyof typeof sliders
 
 const keys = Object.keys(sliders) as SliderKey[]
 
+// The old share dialog serialized all these fields. Keep the list fixed so
+// adding a slider won't change how old trials or short site links load.
+// Registered callbacks did not include a controller parameter.
+const legacyReplayFields = ['site','model','seed','seconds','density','speedLimit',
+  'avenueGreen','crossGreen','turnGreen','yellow','heavy','turns','leftTurns','variation','headway','sideDemand']
+
 export function switchPreset(from: ScenarioId, to: ScenarioId, settings: Settings): Settings {
   // Keep shared sliders between generic plans, but isolate local measurements.
   const {avenueGreen, crossGreen, yellow} = scenarios[to].site?.timing ??
@@ -43,9 +49,13 @@ export function readPreset(params: URLSearchParams, scenario: ScenarioId) {
     const raw = params.get(key)?.trim()
     const value = Number(raw)
     const step = (value - min) / increment
-    return raw && value >= min && value <= max && Math.abs(step - Math.round(step)) < 1e-7 ? value : fallback
+    const aligned = Number.isInteger(increment) ? Number.isInteger(step) : Math.abs(step - Math.round(step)) < 1e-7
+    return raw && value >= min && value <= max && aligned ? value : fallback
   }
   const settings = defaultsFor(scenario)
+  if (!params.has('flashingGreen') && legacyReplayFields.every(key => params.has(key))) {
+    settings.flashingGreen = 0
+  }
   for (const key of keys) {
     if (key === 'flashingGreen' && !scenarios[scenario].site) continue
     const [,min,max,step] = sliders[key]

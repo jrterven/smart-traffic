@@ -2,6 +2,36 @@ import { expect, test, type Page } from 'playwright/test'
 
 const city = '/?lang=es&site=cerro-blanco-fray-luis&density=0'
 
+test('adaptive controls distinguish the request threshold from the start of yellow', async ({page}) => {
+  await page.goto(city + '&controller=camera')
+  await expect(page.locator('#green-limit')).toHaveText('Umbral de cambio con demanda en rojo')
+  await expect(page.locator('#flash-note')).toContainText('se suma al tiempo de verde')
+  await page.locator('#camera-help').click()
+  await expect(page.locator('#guide-example')).toContainText('17 s, el verde parpadea durante 2 s y el amarillo empieza a los 19 s')
+  await page.keyboard.press('Escape')
+  await page.locator('#flashingGreen').press('ArrowRight')
+  await page.locator('#camera-help').click()
+  await expect(page.locator('#guide-example')).toContainText('el amarillo empieza a los 20 s')
+  await page.keyboard.press('Escape')
+  await page.locator('#signal-plan').click()
+  await expect(page.locator('#plan-timing')).toContainText('antes del parpadeo')
+  await page.locator('#edit-phases').click()
+  await expect(page.locator('#plan-timing')).toContainText('antes del parpadeo')
+  await page.goto(city.replace('lang=es','lang=en') + '&controller=actuated')
+  await expect(page.locator('#green-limit')).toHaveText('Change threshold with demand on red')
+  await expect(page.locator('#flash-note')).toContainText('adds to green time')
+})
+
+test('near-integer replay values fall back without blocking startup', async ({page}) => {
+  const errors: Error[] = []
+  page.on('pageerror',error=>errors.push(error))
+  await page.goto(city + '&flashingGreen=2.000000001&seed=1e-10')
+  expect(errors).toEqual([])
+  await expect(page.locator('#flashingGreen')).toHaveValue('2')
+  await page.locator('#step').click()
+  expect(await page.evaluate(()=>window.smartTraffic.metrics().time)).toBe(1)
+})
+
 // The empty map starts 15 seconds into a 17-second green after warmup.
 // Read the actual overhead lamp paint, independently from the feed DOM.
 async function greenPixels(page: Page) {
