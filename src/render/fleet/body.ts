@@ -3,6 +3,8 @@ import { fascia } from './fascia.ts'
 import type { Panel } from './fascia.ts'
 import { Mesh, material as m, mix } from './mesh.ts'
 import type { Point } from './mesh.ts'
+import { qrobus } from './catalog.ts'
+import { transitBody } from './transit.ts'
 
 const tau = Math.PI * 2
 const crown = (v: number) => 1-(v*2-1)**2
@@ -26,6 +28,11 @@ export function buildMesh(d: Design) {
   const cladding = kind === 'suv' || van
   const sill = cladding ? 0.21 : 0.155
   const axles = [d.frontAxle,d.rearAxle]
+  if (d === qrobus) {
+    transitBody(mesh,d)
+    for (const x of axles) for (const s of [-1,1]) wheels(mesh,d,x,s)
+    return mesh
+  }
   const roll = Math.min(square ? 0.142 : d.nose==='round' ? 0.409 : sport ? 0.368 : 0.31,
     a - Math.max(d.frontAxle,-d.rearAxle) - radius - 0.106)
   const bevel = (u: number) => roll * (0.32*u*u + 0.68*u**8)

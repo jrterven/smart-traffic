@@ -3,6 +3,8 @@ export const spanish = new URLSearchParams(location.search).get('lang') === 'es'
 const messages: Record<string, string> = {
   'Ready': 'Listo',
   '3D fleet': 'Flota 3D',
+  'Inspired by Querétaro’s blue buses. All simulated bus trips use this design.':
+    'Modelo inspirado en las unidades azules de Querétaro. Todos los autobuses de la simulación usan este diseño.',
   'Click a vehicle on the map to inspect it in 3D. Open 3D fleet to browse models, rotate them and try paint colors.':
     'Toca un vehículo en el mapa para verlo en 3D. Abre Flota 3D para explorar los modelos, girarlos y probar colores.',
   'Previous vehicle': 'Vehículo anterior',

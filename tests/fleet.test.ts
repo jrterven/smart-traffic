@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { appearance, catalog, finishes } from '../src/render/fleet/catalog.ts'
+import { appearance, catalog, finishes, qrobus, transitBlue } from '../src/render/fleet/catalog.ts'
 import { buildMesh } from '../src/render/fleet/body.ts'
 import { material, stride } from '../src/render/fleet/mesh.ts'
 import { cameraTraffic } from '../src/render/cameras.ts'
@@ -92,7 +92,7 @@ test('each scenario displays the same unique avenue count and cross-street total
   }
 })
 
-test('all catalog models and finishes occur in seeded traffic', () => {
+test('seeded traffic uses the QroBus livery and all standard non-bus models and finishes', () => {
   const seen = new Set<string>(), colors = new Set<number>()
   const sim = new TrafficSimulation(site)
   for (let seed = 1; seed <= 65; seed++) {
@@ -105,8 +105,37 @@ test('all catalog models and finishes occur in seeded traffic', () => {
       colors.add(color)
     }
   }
-  assert.deepEqual(seen,new Set(catalog.map(d => d.name)))
-  assert.deepEqual(colors,new Set(finishes))
+  const traffic = catalog.filter(d=>d.kind!=='bus' || d===qrobus)
+  assert.deepEqual(seen,new Set(traffic.map(d => d.name)))
+  assert.deepEqual(colors,new Set([...finishes,transitBlue]))
+  assert.equal(catalog.filter(d=>d.kind==='bus' && d!==qrobus).length,4)
+})
+
+test('every entry lane admits QroBus trips with the same appearance on the map and cameras', () => {
+  for (const id of Object.keys(scenarios) as ScenarioId[]) {
+    const sim = new TrafficSimulation(id, {seed:42})
+    assert.ok(sim.vehicles.some(v=>v.kind==='bus'),id)
+    // Exercise the less busy approaches with a higher heavy-vehicle share.
+    sim.settings.heavy = 50
+    sim.settings.sideDemand = 100
+    sim.reset()
+    const pending = new Set(sim.network.lanes.filter(l=>l.source).map(l=>l.id))
+    for (let tick=0; tick<300*HZ && pending.size; tick++) {
+      if (tick%10===0) {
+        for (const {vehicle, model, color} of cameraTraffic(sim,.5)) {
+          if (vehicle.kind!=='bus') continue
+          assert.equal(model,qrobus)
+          assert.equal(color,transitBlue)
+          if (vehicle.position<0) pending.delete(vehicle.lane.id)
+        }
+      }
+      sim.step()
+    }
+    assert.deepEqual([...pending],[],id)
+    sim.settings.heavy = 0
+    sim.reset()
+    assert.ok(sim.vehicles.every(v=>v.kind!=='bus'),id)
+  }
 })
 
 test('wheel travel stays continuous through turns and the reference traffic counts stay unchanged', () => {

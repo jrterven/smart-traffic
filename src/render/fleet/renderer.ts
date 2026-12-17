@@ -2,7 +2,7 @@
 import type { Context, Lighting } from '../terrain.ts'
 import type { Camera } from '../cameras.ts'
 import { H, W } from '../cameras.ts'
-import type { Design } from './catalog.ts'
+import { qrobus, type Design } from './catalog.ts'
 import { buildMesh } from './body.ts'
 import { material, stride } from './mesh.ts'
 import { software } from './software.ts'
@@ -74,6 +74,7 @@ function pipeline(gl: WebGL2RenderingContext) {
   const eye = loc('eye'), view = loc('view'), scale = loc('scale'), pose = loc('pose')
   const color = loc('paint'), size = loc('size'), motion = loc('motion')
   const steering = loc('steering')
+  const transit = loc('transit')
   return (c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens) => {
     const {width,height} = c.canvas
     gl.viewport(0,0,width,height)
@@ -101,6 +102,7 @@ function pipeline(gl: WebGL2RenderingContext) {
       gl.uniform4f(pose,v.x,v.y,Math.cos(v.angle),Math.sin(v.angle))
       gl.uniform4f(size,d.length/2,d.width/2,d.radius,5+Math.round(d.wheelbase*100)%4)
       gl.uniform3f(steering,d.frontAxle,d.hubOffset,v.steer ?? 0)
+      gl.uniform1i(transit,Number(d===qrobus))
       gl.uniform4f(motion,v.roll,Number(v.braking),v.indicator,daylight)
       gl.uniform3f(color,(v.color>>16)/255,((v.color>>8)&255)/255,(v.color&255)/255)
       if (pass==='shadow') gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,mesh.count*2)

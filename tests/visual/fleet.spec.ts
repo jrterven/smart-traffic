@@ -7,7 +7,7 @@ function disableWebGL() {
   })
 }
 
-for (const scene of ['crossings', 'indicators', 'steering'] as const) {
+for (const scene of ['crossings', 'indicators', 'steering', 'transit'] as const) {
   test('software rendering · ' + scene, async ({page}) => {
     await page.addInitScript(disableWebGL)
     await page.route('**/fixture', r => r.fulfill({contentType:'text/html', body:'<!DOCTYPE html>'}))
