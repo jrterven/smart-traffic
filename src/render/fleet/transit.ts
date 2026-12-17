@@ -218,22 +218,28 @@ export function transitBody(mesh: Mesh, d: Design) {
     mesh.oval(m.darkGlass,4.599,s*(w+.237),2.435,.067,.096,.221)
     for (const x of [-4.68,0,4.5]) mesh.patch(m.marker,3,1,(u,v)=>flank(x+.088*u,2.948+v*.04,.013))
   }
-  for (const e of [-1,1]) {
-    const face: Panel = (y,z,k)=>{
-      const recess = e>0 ? .181+rake(z) : .04
-      const bend = e>0 ? .169 : .18
-      return [e*(d.length/2-recess-bend*(y/edge(z))**6+k),y,z]
-    }
-    mesh.patch(m.paint,32,24,(u,v)=>{
-      const z = v<=2/3 ? .22+2.707*v*1.5 : 2.927+.253*(3*v-2)
-      return face((2*u-1)*edge(z),z,0)
-    })
-    if (e>0) nose(mesh,face)
-    else tail(mesh,face)
+  const endFace = (e: number): Panel => (y,z,k)=>{
+    const recess = e>0 ? .181+rake(z) : .04
+    const bend = e>0 ? .169 : .18
+    return [e*(d.length/2-recess-bend*(y/edge(z))**6+k),y,z]
   }
+  const rear = endFace(-1), front = endFace(1)
+  // Raise the last rows of each end panel to meet the crowned roof.
+  const crown = (t: number) => .049*(1-t*t)
+  for (const face of [rear,front]) {
+    mesh.patch(m.paint,32,24,(u,v)=>{
+      const t = 2*u-1, shoulder = Math.max(0,3*v-2)
+      const z = v<=2/3 ? .22+2.707*v*1.5 : mix(2.927,d.height,shoulder)
+      const point = face(t*edge(z),z,0)
+      point[2] += crown(t)*shoulder
+      return point
+    })
+  }
+  nose(mesh,front)
+  tail(mesh,rear)
   mesh.patch(m.paint,32,16,(u,v)=>{
-    const t = 2*u-1
-    return [mix(-5.26+.18*t**6,5.119-rake(d.height)-.169*t**6,v),t*edge(d.height),d.height+.049*(1-t*t)]
+    const t = 2*u-1, y = t*edge(d.height)
+    return [mix(rear(y,d.height,0)[0],front(y,d.height,0)[0],v),y,d.height+crown(t)]
   })
 
   // The roof is also the main silhouette in the overhead simulation.

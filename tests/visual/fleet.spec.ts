@@ -20,6 +20,37 @@ for (const scene of ['crossings', 'indicators', 'steering', 'transit'] as const)
   })
 }
 
+test.describe('mobile fleet navigation', () => {
+  test.use({hasTouch:true, viewport:{width:390,height:844}})
+
+  test('the same tap targets work with and without paint controls', async ({page}) => {
+    await page.goto('/?lang=es&site=cerro-blanco-fray-luis&camera=3&seed=42')
+    await page.locator('.camera-header .open-fleet').tap()
+    await page.evaluate(()=>document.fonts.ready.then(()=>undefined))
+    const model = page.locator('#fleet-model')
+    const colors = page.locator('#finishes')
+    const next = page.locator('#next-car'), prev = page.locator('#prev-car')
+    const right = (await next.boundingBox())!, left = (await prev.boundingBox())!
+    const tap = (button: typeof right) =>
+      page.touchscreen.tap(button.x+button.width/2,button.y+button.height/2)
+    await expect(model).toHaveValue(/QroBus/)
+    await expect(colors).toBeHidden()
+    await tap(right)
+    await expect(model).toHaveValue('Nissan Versa')
+    await expect(colors).toBeVisible()
+    expect(await next.boundingBox()).toEqual(right)
+    expect(await prev.boundingBox()).toEqual(left)
+    await tap(right)
+    await expect(model).toHaveValue('Nissan Sentra')
+    await tap(left)
+    await tap(left)
+    await expect(model).toHaveValue(/QroBus/)
+    await expect(colors).toBeHidden()
+    await tap(left)
+    await expect(model).toHaveValue('Scania Citywide')
+  })
+})
+
 declare global {
   interface Window {
     recovery: { loseOnClear: boolean, lost: boolean, restored: boolean, extension: WEBGL_lose_context | null }

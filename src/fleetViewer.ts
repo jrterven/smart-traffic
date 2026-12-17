@@ -11,8 +11,8 @@ export function fleetViewer() {
   const count = dialog.querySelector<HTMLElement>('#model-count')!
   const spin = dialog.querySelector<HTMLButtonElement>('#spin')!
   const swatches = dialog.querySelector<HTMLElement>('#finishes')!
-  const caption = dialog.querySelector('p')!
-  const defaultCaption = caption.textContent
+  const paintOptions = dialog.querySelector<HTMLElement>('#paint-options')!
+  const busCaption = dialog.querySelector<HTMLElement>('#bus-caption')!
   let model = catalog[0], color = finishes[14], angle = -2.27, pitch = 0.24
 
   for (const d of catalog) select.add(new Option(d.name))
@@ -44,10 +44,8 @@ export function fleetViewer() {
     select.selectedIndex = catalog.indexOf(model)
     count.textContent = String(select.selectedIndex+1).padStart(3,'0') + ' / ' + catalog.length
     canvas.setAttribute('aria-label',model.name)
-    swatches.hidden = model === qrobus
-    caption.textContent = model === qrobus
-      ? t('Inspired by Querétaro’s blue buses. All simulated bus trips use this design.')
-      : defaultCaption
+    paintOptions.inert = model === qrobus
+    busCaption.inert = model !== qrobus
     for (const [index,button] of Array.from(swatches.children).entries()) {
       button.setAttribute('aria-pressed',String(finishes[index]===color))
     }

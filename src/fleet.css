@@ -40,6 +40,10 @@
 }
 .fleet-details svg { position: absolute; right: 0; pointer-events: none; color: var(--accent) }
 #model-count { color: var(--muted); white-space: nowrap; font: 12px 'JetBrains Mono',monospace }
+/* Both panels size the same grid cell, so the centered dialog stays put. */
+.fleet-options { display: grid; align-items: center }
+.fleet-options > * { grid-area: 1 / 1 }
+.fleet-options > [inert] { visibility: hidden }
 #finishes { display: grid; grid-template-columns: repeat(20,1fr); gap: 9px; padding: 4px 24px }
 #finishes button { border-radius: 50%; aspect-ratio: 1; border: 1px solid #ffffff26 }
 #finishes button[aria-pressed=true] { box-shadow: 0 0 0 2px #171a1f,0 0 0 4px var(--accent) }
