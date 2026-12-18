@@ -10,9 +10,22 @@ import { surface } from '../terrain.ts'
 // shading, one sample per pixel and a smaller buffer for live camera frames.
 function pack(model: Design) {
   const mesh = buildMesh(model)
-  return { vertices: new Float32Array(mesh.vertices), faces: new Uint16Array(mesh.indices) }
+  // Include details such as a tailgate-mounted spare in the camera handoff.
+  let rear = Infinity
+  for (let i=0; i<mesh.vertices.length; i+=stride) rear = Math.min(rear,mesh.vertices[i])
+  return { rear, vertices: new Float32Array(mesh.vertices), faces: new Uint16Array(mesh.indices) }
 }
 const meshes = new Map<Design, ReturnType<typeof pack>>()
+function packedMesh(model: Design) {
+  let mesh = meshes.get(model)
+  if (!mesh) { mesh = pack(model); meshes.set(model,mesh) }
+  return mesh
+}
+
+export function renderedLength(model: Design) {
+  return model.length/2 - packedMesh(model).rear
+}
+
 let buffer: Context, pixels: ImageData
 let owners: Uint32Array
 let depth = new Float32Array(0)
@@ -59,9 +72,7 @@ function rasterize(image: Uint32Array, w: number, h: number, vehicles: Instance[
   const ambient = mode==='day' ? 1 : mode==='sunset' ? 0.71 : 0.34
   for (const [vehicleIndex,v] of vehicles.entries()) {
     const {model, color, angle, steer = 0} = v
-    let mesh = meshes.get(model)
-    if (!mesh) { mesh = pack(model); meshes.set(model,mesh) }
-    const {vertices:p,faces:f} = mesh
+    const {vertices:p,faces:f} = packedMesh(model)
     if (points.length < p.length) points = new Float32Array(p.length)
     const u = Math.cos(angle), r = Math.sin(angle)
     const sin = Math.sin(steer), cos = Math.cos(steer)

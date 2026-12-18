@@ -47,11 +47,13 @@ export function cameraInstance(pose: FleetPose, fraction: number, blink: boolean
   const {vehicle:v,x,y,angle,model,color} = pose
   const roll = (v.distance - (1-fraction)*v.speed*DT) / model.radius
   let steer = 0
-  if (v.turn) {
-    const arc = v.turn.radius*Math.PI/2
-    const distance = v.previous+(v.position-v.previous)*fraction-v.turn.start
+  const turn = v.turn ?? v.clearing?.turn ?? v.transfer?.turn
+  if (turn) {
+    const arc = turn.radius*Math.PI/2
+    const center = v.previous+(v.position-v.previous)*fraction
+    const distance = v.turn ? center-turn.start : arc+(center-turn.end)
     const amount = Math.max(0,Math.min(1,distance/2,(arc-distance)/2))
-    steer = (v.turn.side==='left' ? -1 : 1)*amount*Math.min(0.49,Math.atan(model.wheelbase/v.turn.radius))
+    steer = (turn.side==='left' ? -1 : 1)*amount*Math.min(0.49,Math.atan(model.wheelbase/turn.radius))
   }
   return {model,color,x,y,angle,roll,steer,braking:v.braking,indicator:turnIndicator(v,blink)}
 }

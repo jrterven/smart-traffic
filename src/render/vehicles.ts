@@ -62,9 +62,13 @@ export function drawVehicle(c: Context, car: FleetPose, dark: boolean, blink: bo
   c.drawImage(sprite(car), -(w + 1) / 2, -(h + 1) / 2, w + 1, h + 1)
   c.globalAlpha = 1
   if (dark || v.braking) {
+    if (car.model.lightBar) {
+      box(c, -w/2+.048, -.435*h, .09, .87*h, .04, v.braking ? '#ff3923' : '#d32119')
+      if (dark) box(c, w/2-.14, -.435*h, .08, .87*h, .04, '#fffef3')
+    }
     for (const y of [0.33 - h / 2, h / 2 - 0.33]) {
       glow(c, -w / 2, y, v.braking ? 0.92 : 0.49, '#ff1500', v.braking ? 0.82 : 0.45)
-      box(c, -w / 2 + 0.04, y - 0.19, 0.14, 0.38, 0.07, v.braking ? '#ff4a30' : '#df2620')
+      if (!car.model.lightBar) box(c, -w / 2 + 0.04, y - 0.19, 0.14, 0.38, 0.07, v.braking ? '#ff4a30' : '#df2620')
       if (dark) glow(c, w / 2, y, 0.71, '#fffee7', 1)
     }
   }

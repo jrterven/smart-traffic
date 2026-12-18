@@ -40,11 +40,17 @@
 }
 .fleet-details svg { position: absolute; right: 0; pointer-events: none; color: var(--accent) }
 #model-count { color: var(--muted); white-space: nowrap; font: 12px 'JetBrains Mono',monospace }
-/* Both panels size the same grid cell, so the centered dialog stays put. */
+/* All panels share one cell. Both palettes have two rows, or four on mobile,
+   so switching finishes never moves the centered dialog's navigation. */
 .fleet-options { display: grid; align-items: center }
 .fleet-options > * { grid-area: 1 / 1 }
 .fleet-options > [inert] { visibility: hidden }
-#finishes { display: grid; grid-template-columns: repeat(20,1fr); gap: 9px; padding: 4px 24px }
+#finishes {
+  --columns: 10;
+  display: grid; grid-template-columns: repeat(var(--columns), 28px);
+  justify-content: center; gap: 10px 14px; padding: 4px 0;
+}
+#finishes.tesla { --columns: 14 }
 #finishes button { border-radius: 50%; aspect-ratio: 1; border: 1px solid #ffffff26 }
 #finishes button[aria-pressed=true] { box-shadow: 0 0 0 2px #171a1f,0 0 0 4px var(--accent) }
 #fleet p { margin: 14px 24px 20px; font-size: 12px }
@@ -53,10 +59,15 @@
   .camera-header .open-fleet span { display: none }
 }
 @media(max-width: 635px) {
-  #finishes { grid-template-columns: repeat(10,1fr); padding: 4px 18px; gap: 12px 9px }
+  #finishes { --columns: 5; gap: 12px 22px }
+  #finishes.tesla { --columns: 7; column-gap: 10px }
   .fleet-details { padding: 12px 16px }
   #fleet p { margin: 14px 16px }
   #spin-tip { font-size: 10px }
   .studio .icon-button { width: 28px; height: 28px; top: calc(50% - 14px) }
   #spin { font-size: 10px; padding: 5px 8px; gap: 4px }
+}
+@media(max-width: 635px) and (max-height: 580px) {
+  #fleet .dialog-title, .fleet-details { padding-block: 6px }
+  #fleet p { margin-block: 8px }
 }
