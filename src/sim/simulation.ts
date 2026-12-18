@@ -59,6 +59,8 @@ export interface Vehicle {
   intent?: Turn
   passing?: Stop
   clearing?: { id: number, lane: Lane, turn: Turn }
+  /** Source arc during the single step that changes lanes on a test corridor. */
+  transfer?: { lane: Lane, turn: Turn }
   turn?: Turn
   counted?: number
 }
@@ -85,6 +87,10 @@ const arcEnd = (t: Turn) => t.start + t.radius * Math.PI / 2
 // the midpoint alone swings the back of a long vehicle into its neighbor.
 export function vehiclePose(v: Vehicle, fraction = 1) {
   const position = v.previous + (v.position - v.previous) * fraction
+  if (v.transfer && position < v.transfer.turn.end) {
+    const {lane, turn} = v.transfer
+    return coordinates(lane, arcEnd(turn) + (position - turn.end), turn)
+  }
   const turn = v.turn ?? v.clearing?.turn
   if (!turn || !v.lane.path) return coordinates(v.lane, position, turn)
   const lane = v.clearing?.lane ?? v.lane
@@ -311,9 +317,11 @@ export class TrafficSimulation {
         const t = v.turn
         // Keep the origin and curve until the tail clears the receiving crosswalk.
         if (v.lane.path) v.clearing = {id: v.passing!.id, lane: v.lane, turn: t}
+        else v.transfer = {lane: v.lane, turn: t}
         v.lane = t.lane
+        // Express both endpoints in the receiving lane's coordinates.
+        v.previous = t.end + (v.previous - arcEnd(t))
         v.position = t.end + (v.position - arcEnd(t))
-        v.previous = v.position
         v.next = v.lane.stops.findIndex(s => s.at > v.position)
         if (v.next < 0) v.next = v.lane.stops.length
         v.turnAt = -1
@@ -406,6 +414,7 @@ export class TrafficSimulation {
   }
 
   private move(v: Vehicle, leader?: Vehicle) {
+    v.transfer = undefined
     const { headway, speedLimit } = this.settings
     const { acceleration } = models[v.kind]
     const target = speedLimit / 3.6 * v.factor * (v.length > 7 ? 0.88 : 1)

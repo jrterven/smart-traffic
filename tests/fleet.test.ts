@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { appearance, catalog, finishes, qrobus, transitBlue } from '../src/render/fleet/catalog.ts'
+import { appearance, catalog, finishes, qrobus, steel, teslaFinishes, transitBlue } from '../src/render/fleet/catalog.ts'
 import { buildMesh } from '../src/render/fleet/body.ts'
 import { material, stride } from '../src/render/fleet/mesh.ts'
 import { cameraTraffic } from '../src/render/cameras.ts'
-import { fleetPose } from '../src/render/fleet/traffic.ts'
+import { cameraInstance, fleetPose } from '../src/render/fleet/traffic.ts'
 import { coordinates, scenarios } from '../src/sim/network.ts'
 import type { ScenarioId } from '../src/sim/network.ts'
 import { DT, HZ } from '../src/sim/signals.ts'
@@ -126,8 +126,60 @@ test('seeded traffic uses the QroBus livery and all standard non-bus models and 
   }
   const traffic = catalog.filter(d=>d.kind!=='bus' || d===qrobus)
   assert.deepEqual(seen,new Set(traffic.map(d => d.name)))
-  assert.deepEqual(colors,new Set([...finishes,transitBlue]))
+  assert.deepEqual(colors,new Set([...finishes,...teslaFinishes,transitBlue]))
   assert.equal(catalog.filter(d=>d.kind==='bus' && d!==qrobus).length,4)
+})
+
+test('adding Tesla variants preserves the original Centro Sur SUV models and finishes', () => {
+  const sim = new TrafficSimulation(site,{seed:42})
+  const suvs = sim.vehicles.filter(v=>v.kind==='suv').map(v=>{
+    const {model,color} = appearance(v)
+    return [v.id,model.name,color]
+  })
+  // The original fleet at 8420dba. None of these arrivals draws a new model.
+  assert.deepEqual(suvs,[
+    [1,'Hyundai Tucson',0x634378], [8,'Toyota Hilux',0x8e1a30],
+    [11,'SEAT Arona',0x2754b5], [16,'CUPRA Formentor',0x586b99],
+    [27,'Chevrolet Silverado',0x154842], [46,'Honda CR-V',0xf4f4ed],
+    [47,'Nissan Frontier',0x48a9b7], [52,'Honda CR-V',0xf4f4ed],
+    [57,'Nissan Frontier',0x292f37], [62,'Peugeot 3008',0xa4aab1],
+  ])
+})
+
+test('all Tesla passenger models get every paint in traffic and Cybertruck stays steel', () => {
+  for (const kind of ['car','suv'] as const) {
+    const paints = new Map<string,Set<number>>()
+    for (let i=0;i<20000;i++) {
+      const {model,color} = appearance({kind,paint:i/20000})
+      if (!model.tesla) continue
+      if (!paints.has(model.name)) paints.set(model.name,new Set())
+      paints.get(model.name)!.add(color)
+    }
+    for (const d of catalog.filter(d=>d.tesla && d.kind===kind)) {
+      assert.deepEqual(paints.get(d.name),new Set(d.pickup ? [steel] : teslaFinishes),d.name)
+    }
+  }
+})
+
+test('the Centro Sur preview puts all six Tesla designs on the road', () => {
+  const sim = new TrafficSimulation(site, {seed:438})
+  const traffic = cameraTraffic(sim,1).filter(p => p.model.tesla)
+  assert.deepEqual(new Set(traffic.map(p => p.model.name)),new Set([
+    'Tesla Model 3', 'Tesla Model S', 'Tesla Model X', 'Tesla Model Y', 'Tesla Model Y Juniper', 'Tesla Cybertruck',
+  ]))
+  for (const {model, color} of traffic) {
+    assert.equal(model.kind,['Tesla Model 3','Tesla Model S'].includes(model.name) ? 'car' : 'suv')
+    if (model.pickup) assert.equal(color,0xa4aab1)
+    // The Juniper and pickup have continuous LEDs spanning the centreline.
+    const {vertices} = buildMesh(model)
+    const center = new Set<number>()
+    for (let i=0;i<vertices.length;i+=stride) {
+      if (Math.abs(vertices[i+1]) < .01) center.add(vertices[i+6])
+    }
+    const bar = model.pickup || model.name.endsWith('Juniper')
+    assert.equal(center.has(material.headlight),bar,model.name)
+    assert.equal(center.has(material.tail),bar,model.name)
+  }
 })
 
 function recordBusEntries(sim: TrafficSimulation, pending: Set<number>) {
@@ -170,6 +222,30 @@ test('every entry lane admits a QroBus at its source', () => {
     sim.settings.heavy = 0
     sim.reset()
     assert.ok(sim.vehicles.every(v=>v.kind!=='bus'),id)
+  }
+})
+
+test('body position, heading and wheel motion stay continuous at lane transfers', () => {
+  for (const id of [site,'central'] as const) {
+    const sim = new TrafficSimulation(id,{seed:42})
+    let transfers = 0
+    for (let i=0; i<90*HZ; i++) {
+      const turning = sim.vehicles.filter(v=>v.turn).map(v=>({
+        v, lane:v.lane, last:cameraInstance(fleetPose(v,1),1,false),
+      }))
+      sim.step()
+      for (const {v,lane,last} of turning) {
+        if (lane===v.lane) continue
+        transfers++
+        const first = cameraInstance(fleetPose(v,0),0,false)
+        assert.ok(Math.hypot(first.x-last.x,first.y-last.y)<1e-8)
+        assert.ok(Math.cos(first.angle-last.angle)>1-1e-10)
+        assert.ok(Math.abs(first.roll-last.roll)<1e-8)
+        assert.ok(Math.abs(first.steer-last.steer)<1e-8)
+        assert.ok(Math.abs(v.position-v.previous-v.speed*DT)<1e-8)
+      }
+    }
+    assert.ok(transfers>0,id)
   }
 })
 

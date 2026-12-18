@@ -12,6 +12,7 @@ uniform vec4 size;  // half length, half width, tire radius, spoke count
 uniform vec4 motion; // wheel angle, brake, turn, ambient
 uniform vec4 pose;
 uniform bool transit;
+uniform bool aero;
 
 // Reflection field fixed in the street frame. The skyline breaks up the
 // horizon band as the normal sweeps across curved sheet metal and glass.
@@ -41,6 +42,36 @@ vec3 wheel() {
   // Anti-aliased split spokes over a recessed brake rotor.
   float t = (6.2831853*st.x + motion.x) * size.w;
   float r = st.y;
+  if (aero) {
+    if (size.w==10. || size.w==11.) {
+      // Motion rotates the spokes over a fixed caliper on the S and X.
+      float blade = fract(t/6.2831853+.12*r);
+      float edge = abs(blade-.5);
+      float aa = clamp(.45*fwidth(edge),.005,.12);
+      float width = size.w==10. ? .218-.077*r : .245-.082*r;
+      float metal = .165+.33*blade+.21*smoothstep(.58,.92,edge/width);
+      metal *= .84+.26*sin(6.2831853*st.x);
+      vec3 disc = vec3(.048+(.072+.022*cos(68.*r))*step(r,.803));
+      if (size.w==10. && cos(6.2831853*st.x)<-.912 && r>.51 && r<.789)
+        disc = vec3(.82,.052,.036);
+      if (r<.246 || r>.938) return vec3(r<.14 ? .14 : .34);
+      return mix(vec3(.94,.96,1.)*metal,disc,smoothstep(width-aa,width+aa,edge));
+    }
+    // Swept turbine blades and the pickup's straight, faceted wheel covers.
+    bool angular = size.w == 7.;
+    bool disc = size.w == 5.;
+    float blade = fract(t/6.2831853 + (angular ? 0. : disc ? .17*r : .33*r*r));
+    float edge = abs(blade-.5);
+    float width = angular ? .33-.09*r : disc ? .475-.06*r : .334-.125*r;
+    float aa = min(.13,.004+.42*fwidth(edge));
+    float metal = angular ? .17+.11*step(.5,blade) : disc ? .15+.17*blade : .155+.33*blade;
+    metal += (angular || disc ? .12 : .39)*smoothstep(width-.09,width,edge);
+    metal = mix(metal,.063,smoothstep(width-aa,width+aa,edge));
+    if (angular && r>.57 && r<.85 && edge<.1) metal = .056;
+    if (r<.28) metal = r<.17 ? .127 : .22+.12*cos(t);
+    if (r>.928) metal = angular || disc ? .135 : .39;
+    return vec3(.9,.95,1.)*metal*(.82+.18*sin(6.2831853*st.x));
+  }
   float a = abs(fract(t/6.2831853+.5)-.5);
   float w = max(.008,fwidth(a)*.45);
   float slot = abs(a-.093*r);
@@ -66,6 +97,12 @@ void main() {
   float fresnel = pow(1.-max(0.,dot(N,V)),3.);
   float spec = max(0.,dot(R,L));
   vec3 env = environment(R);
+  if (aero) {
+    // Soften skyline reflections across the long unbroken glass and panels.
+    vec3 band = mix(vec3(.13,.16,.19),vec3(.92,.97,1.),smoothstep(-.14,.32,R.z));
+    band = mix(band,vec3(.28,.46,.68),smoothstep(.31,1.,R.z));
+    env = mix(env,band,.82);
+  }
   float ao = .55+.45*smoothstep(.08,.74,local.z);
   float key = (.51+.24*N.z+.37*l)*ao;
   float gloss = pow(spec,62.)*.51 + pow(spec,495.)*1.8;
@@ -100,6 +137,16 @@ void main() {
     vec3 coat = albedo*(key+.18*pow(spec,9.));
     c = coat + (env-.24)*(.173+metallic*.43+fresnel*.25)*ao + gloss;
     c += vec3(.032,.038,.048)*N.z;
+    if (aero && mat==MAT_paint) {
+      if (size.w==7.) {
+        // Broad satin reflections on flat stainless panels.
+        float sheen = .16+.13*cos(local.x*1.93+R.x*3.2);
+        c = paint*(.64+.19*l+.15*N.z+sheen)*ao + .095*env;
+      } else {
+        c += .084*pow(max(0.,1.-abs(R.z-.36)),8.)*ao;
+        c *= .93;
+      }
+    }
   } else if (mat==MAT_display) {
     c = vec3(.1,.05,0.);
     emission = vec3(1.,.69,.14);
@@ -109,6 +156,7 @@ void main() {
     c = ink*(.54+.46*key) + env*.09 + gloss*.25;
   } else if (mat==MAT_glass || mat==MAT_screen || mat==MAT_darkGlass) {
     vec2 uv = st*2.-1.;
+    if (aero && mat==MAT_screen) uv.y = -uv.y;
     float shade = 1.-smoothstep(.8,.99,max(abs(uv.x),abs(uv.y)));
     float reflection = .19+.52*fresnel+.175*st.y;
     c = vec3(.034,.057,.08)+reflection*env*vec3(.86,.94,1.) + gloss*.72;
@@ -117,10 +165,16 @@ void main() {
       vec2 head = abs(vec2(abs(uv.x)-.51,min(0.,-uv.y-.23)))/vec2(.216,.36);
       float silhouette = 1.-smoothstep(.54,1.3,length(head));
       c *= 1.-.18*silhouette;
-      c *= .44+.56*smoothstep(.07,.49,st.y);
+      c *= .44+.56*smoothstep(.07,.49,aero ? 1.-st.y : st.y);
       c += .018*smoothstep(.73,1.,cos(uv.x*8.+uv.y*4.));
     }
     c *= (.72+.28*shade)*(mat==MAT_darkGlass ? .55 : 1.);
+    if (aero) {
+      float sweep = local.x*.47+local.z*1.35+R.x*.87;
+      float reflectionBand = smoothstep(.3,.96,sin(sweep*3.2));
+      c = c*vec3(.77,.74,.69)+vec3(.074,.086,.105)*reflectionBand;
+      if (mat==MAT_glass && local.x<0.) c *= .69;
+    }
     if (transit) {
       // The high, tinted panes reflect the horizon above the dash.
       float band = smoothstep(.04,.71,st.y);

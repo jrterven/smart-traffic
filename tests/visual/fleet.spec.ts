@@ -49,6 +49,35 @@ test.describe('mobile fleet navigation', () => {
     await tap(left)
     await expect(model).toHaveValue('Scania Citywide')
   })
+
+  test('Tesla palettes and steel keep both arrows fixed on compact screens', async ({page}) => {
+    await page.goto('/?lang=es&site=cerro-blanco-fray-luis&camera=3&seed=438')
+    await page.locator('.camera-header .open-fleet').tap()
+    const model = page.locator('#fleet-model')
+    await model.selectOption('Tesla Model Y Juniper')
+    await page.evaluate(()=>document.fonts.ready.then(()=>undefined))
+    const colors = page.locator('#finishes button:visible')
+    const next = page.locator('#next-car'), prev = page.locator('#prev-car')
+    for (const viewport of [{width:390,height:844},{width:320,height:551}]) {
+      await page.setViewportSize(viewport)
+      const right = (await next.boundingBox())!, left = (await prev.boundingBox())!
+      const tap = (button: typeof right) =>
+        page.touchscreen.tap(button.x+button.width/2,button.y+button.height/2)
+      await expect(colors).toHaveCount(28)
+      expect(await page.locator('#fleet').evaluate(d=>d.scrollHeight-d.clientHeight)).toBe(0)
+      await tap(right)
+      await expect(model).toHaveValue('Tesla Cybertruck')
+      await expect(colors).toHaveCount(0)
+      expect(await next.boundingBox()).toEqual(right)
+      await tap(right)
+      await expect(model).toHaveValue('BYD Song Plus')
+      await expect(colors).toHaveCount(20)
+      expect(await prev.boundingBox()).toEqual(left)
+      await tap(left)
+      await tap(left)
+      await expect(model).toHaveValue('Tesla Model Y Juniper')
+    }
+  })
 })
 
 declare global {

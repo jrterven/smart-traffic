@@ -64,7 +64,8 @@ const profiles: Record<Kind, Profile[]> = {
     ['Audi A3', 'Sedan', 450,182,143,264,131,60,'hex','twin'],
     ['Audi A5', 'Fastback', 476,184,139,282,152,37,'hex','glass'],
     ['Mercedes-Benz C 200', 'Sedan', 475,182,144,286,156,67,'bars','twin'],
-    ['Tesla Model 3', 'Fastback', 472,185,144,288,126,46,'electric','twin'],
+    ['Tesla Model 3', 'Fastback', 472,185,144,288,120,34,'electric','twin'],
+    ['Tesla Model S', 'Fastback', 502,198,143,296,149,54,'electric','twin'],
     ['BYD Dolphin', 'Hatchback', 413,177,157,270,90,21,'electric','contrast'],
     ['BYD Seal', 'Fastback', 480,188,146,292,139,47,'electric','twin'],
     ['MG 5', 'Sedan', 460,182,149,268,125,57,'shield','solid'],
@@ -113,7 +114,10 @@ const profiles: Record<Kind, Profile[]> = {
     ['BMW X3', 'SUV', 471,189,168,286,153,27,'slots','rails'],
     ['Audi Q5', 'SUV', 468,189,166,282,141,28,'hex','twin'],
     ['Volvo XC40', 'Crossover', 444,186,165,270,132,23,'bars','contrast'],
-    ['Tesla Model Y', 'Crossover', 475,192,162,289,128,49,'electric','twin'],
+    ['Tesla Model X', 'SUV', 505,200,168,297,125,39,'electric','glass'],
+    ['Tesla Model Y', 'Crossover', 475,192,162,289,116,35,'electric','twin'],
+    ['Tesla Model Y Juniper', 'Crossover', 479,192,162,289,119,35,'electric','twin'],
+    ['Tesla Cybertruck', 'Pickup', 568,203,170,364,135,180,'electric','glass'],
     ['BYD Song Plus', 'SUV', 478,189,167,277,147,31,'electric','twin'],
   ],
   van: [
@@ -149,9 +153,14 @@ function design(kind: Kind, [name, style, l, w, h, wb, hood, deck, nose, roof]: 
   const square = tall || style === 'Off-road' || style === 'Van'
   const pickup = style === 'Pickup'
   const sport = style === 'Coupe' || style === 'Fastback'
-  const radius = tall ? 0.48 : kind === 'car' ? Math.min(0.34, width * 0.18) : Math.min(0.416, height * 0.214)
+  const tesla = name.startsWith('Tesla ')
+  const teslaSX = name==='Tesla Model S' || name==='Tesla Model X'
+  const lightBar = tesla && (pickup || name.endsWith(' Juniper'))
+  const radius = teslaSX ? (sport ? .351 : .412) : tesla ? (pickup ? .426 : sport ? .371 : .403) :
+    tall ? 0.48 : kind === 'car' ? Math.min(0.34, width * 0.18) : Math.min(0.416, height * 0.214)
   const wheelbase = wb / l * length
-  const bias = (length - wheelbase) * (style === 'Sedan' || pickup ? 0.05 : style === 'Hatchback' ? -0.1 : 0)
+  const bias = teslaSX ? .098 : tesla ? (pickup ? .128 : .05) :
+    (length - wheelbase) * (style === 'Sedan' || pickup ? 0.05 : style === 'Hatchback' ? -0.1 : 0)
   const front = length / 2 - hood / l * length
   const back = deck / l * length - length / 2
   const rake = square ? (style === 'Off-road' ? 0.42 : tall ? 0.21 : 0.49) :
@@ -162,7 +171,7 @@ function design(kind: Kind, [name, style, l, w, h, wb, hood, deck, nose, roof]: 
       style === 'Hatchback' ? 0.151 : style === 'Crossover' ? 0.21 : 0.125)
   const belt = tall ? kind === 'truck' ? 1.57 : 1.26 :
     Math.max(radius * 2 + 0.15, Math.min(height * (sport ? 0.68 : 0.622), 1.12))
-  return { name, style, kind, nose, roof, length, width, height, radius, wheelbase,
+  return { name, style, kind, nose, roof, length, width, height, radius, wheelbase, tesla, teslaSX, lightBar,
     frontAxle: wheelbase / 2 + bias, rearAxle: bias - wheelbase / 2, hubOffset: width / 2 - 0.13, front, back,
     roofFront: front - rake, roofBack: back + sweep, belt, square, pickup, sport }
 }
@@ -172,9 +181,17 @@ export type Design = ReturnType<typeof design>
 export const qrobus = design('bus', ['QroBus · Mercedes-Benz / Busscar', 'Bus',
   1060,255,318,545,38,20,'wing','solid'])
 export const transitBlue = 0x168bea
-const fleet = Object.fromEntries((Object.keys(profiles) as Kind[]).map(kind =>
-  [kind, profiles[kind].map(profile => design(kind, profile))])) as Record<Kind, Design[]>
-export const catalog = [qrobus, ...Object.values(fleet).flat()]
+const kinds = Object.keys(profiles) as Kind[]
+const designs = kinds.flatMap(kind => profiles[kind].map(profile => design(kind, profile)))
+export const catalog = [qrobus,...designs]
+
+// Keep existing model intervals stable for shared replays. Give each new
+// design one equal share of its class before sampling the original fleet.
+const additions = new Set(['Tesla Model S', 'Tesla Model X', 'Tesla Model Y Juniper', 'Tesla Cybertruck'])
+const fleet = Object.fromEntries(kinds.map(kind => {
+  const group = designs.filter(d => d.kind===kind)
+  return [kind,{original:group.filter(d=>!additions.has(d.name)), added:group.filter(d=>additions.has(d.name))}]
+})) as Record<Kind,{original:Design[], added:Design[]}>
 
 // Neutrals appear more frequently in traffic. A paint draw already belongs
 // to each offered arrival, even when a controller changes admission order.
@@ -184,12 +201,19 @@ export const finishes = [
 ]
 const palette = [0,0,0,1,1,2,2,3,4,5,6,7,8,9,10,11,12,13,14,14,15,16,17,18,19]
 const commercial = [0,0,0,0,1,2,3,6,7,12,14]
+export const steel = finishes[2]
+export const teslaFinishes = [
+  0xf1f5fc, 0xb8bdc6, 0x535967, 0x191a20, 0x143f84, 0x88a9c4, 0xb20e23, 0x73152f,
+]
 export function appearance({kind, paint}: Pick<Vehicle, 'kind' | 'paint'>) {
   if (kind === 'bus') return {model:qrobus, color:transitBlue}
   // Mix high and low bits so adjacent lane streams don't create matching liveries.
   const bits = Math.imul(paint * 2**32, 0x9e3779b1)
-  const row = ((bits ^ (bits >>> 16)) >>> 0) / 2**32 * fleet[kind].length
-  const model = fleet[kind][Math.floor(row)]
+  const {original,added} = fleet[kind]
+  const row = ((bits ^ (bits >>> 16)) >>> 0) / 2**32 * original.length
+  const model = added[Math.floor(paint*(original.length+added.length))] ?? original[Math.floor(row)]
+  if (model.tesla && model.pickup) return {model, color:steel}
+  if (model.tesla) return {model,color:teslaFinishes[Math.floor((row%1)*teslaFinishes.length)]}
   const colors = model.style === 'Van' || kind === 'truck' ? commercial : palette
   const color = finishes[colors[Math.floor((row % 1) * colors.length)]]
   return {model, color}

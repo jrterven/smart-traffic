@@ -5,6 +5,7 @@ import { Mesh, material as m, mix } from './mesh.ts'
 import type { Point } from './mesh.ts'
 import { qrobus } from './catalog.ts'
 import { transitBody } from './transit.ts'
+import { teslaBody } from './tesla.ts'
 
 const tau = Math.PI * 2
 const crown = (v: number) => 1-(v*2-1)**2
@@ -16,7 +17,8 @@ function wheels(mesh: Mesh, d: Design, x: number, side: number) {
   mesh.patch(m.rubber, 24, 6, (u,v) => point(u,1-0.08*(2*v-1)**6,-0.222*v))
   mesh.patch(m.rubber, 24, 4, (u,v) => point(u,0.61 + v*0.315,0.021*crown(v)))
   mesh.patch(m.rubber, 24, 1, (u,v) => point(u,v,-0.218))
-  mesh.patch(m.rim, 32, 2, (u,v) => point(u,v*(d.sport ? 0.747 : d.square ? 0.603 : 0.671),0.024))
+  const rim = d.tesla ? (d.pickup ? 0.72 : 0.764) : d.sport ? 0.747 : d.square ? 0.603 : 0.671
+  mesh.patch(m.rim, 32, 2, (u,v) => point(u,v*rim,0.024))
 }
 
 export function buildMesh(d: Design) {
@@ -28,8 +30,9 @@ export function buildMesh(d: Design) {
   const cladding = kind === 'suv' || van
   const sill = cladding ? 0.21 : 0.155
   const axles = [d.frontAxle,d.rearAxle]
-  if (d === qrobus) {
-    transitBody(mesh,d)
+  if (d === qrobus || d.tesla) {
+    if (d.tesla) teslaBody(mesh,d)
+    else transitBody(mesh,d)
     for (const x of axles) for (const s of [-1,1]) wheels(mesh,d,x,s)
     return mesh
   }

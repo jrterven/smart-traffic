@@ -29,7 +29,8 @@ function upload(gl: WebGL2RenderingContext, d: Design) {
   const count = mesh.indices.length
   mesh.patch(material.shadow,1,1,(u,v)=>[(u-.5)*(d.length+2.1),(v-.5)*(d.width+2.1),0])
   for (const e of [-1,1]) for (const s of [-1,1]) {
-    const z = d.belt*0.785 - (e>0 && !d.square ? 0.098 : 0)
+    let z = d.belt*0.785 - (e>0 && !d.square ? 0.098 : 0)
+    if (d.tesla) z = d.pickup ? (e>0 ? .91 : 1.12) : d.height*(e>0 ? .47 : .573)
     mesh.patch(material.halo,1,1,()=>[e*(d.length/2-0.06),s*d.width*0.357,z])
   }
   const vao = gl.createVertexArray()
@@ -75,6 +76,7 @@ function pipeline(gl: WebGL2RenderingContext) {
   const color = loc('paint'), size = loc('size'), motion = loc('motion')
   const steering = loc('steering')
   const transit = loc('transit')
+  const aero = loc('aero')
   return (c: Context, vehicles: Instance[], mode: Lighting, camera?: Lens) => {
     const {width,height} = c.canvas
     gl.viewport(0,0,width,height)
@@ -100,7 +102,10 @@ function pipeline(gl: WebGL2RenderingContext) {
       }
       gl.bindVertexArray(mesh.vao)
       gl.uniform4f(pose,v.x,v.y,Math.cos(v.angle),Math.sin(v.angle))
-      gl.uniform4f(size,d.length/2,d.width/2,d.radius,5+Math.round(d.wheelbase*100)%4)
+      const spokes = d.teslaSX ? (d.sport ? 10 : 11) :
+        d.tesla ? (d.pickup ? 7 : d.lightBar ? 5 : d.sport ? 8 : 12) : 5+Math.round(d.wheelbase*100)%4
+      gl.uniform4f(size,d.length/2,d.width/2,d.radius,spokes)
+      gl.uniform1i(aero,Number(d.tesla))
       gl.uniform3f(steering,d.frontAxle,d.hubOffset,v.steer ?? 0)
       gl.uniform1i(transit,Number(d===qrobus))
       gl.uniform4f(motion,v.roll,Number(v.braking),v.indicator,daylight)

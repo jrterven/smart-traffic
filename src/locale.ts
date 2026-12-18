@@ -3,6 +3,8 @@ export const spanish = new URLSearchParams(location.search).get('lang') === 'es'
 const messages: Record<string, string> = {
   'Ready': 'Listo',
   '3D fleet': 'Flota 3D',
+  'The Cybertruck keeps its stainless steel finish in the viewer and in traffic.':
+    'La Cybertruck conserva su acabado de acero inoxidable en el visor y en el tráfico.',
   'Inspired by Querétaro’s blue buses. All simulated bus trips use this design.':
     'Modelo inspirado en las unidades azules de Querétaro. Todos los autobuses de la simulación usan este diseño.',
   'Previous vehicle': 'Vehículo anterior',

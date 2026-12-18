@@ -1,20 +1,21 @@
 import type { TrafficSimulation, Vehicle } from '../sim/simulation.ts'
 import { cameraDepth, camerasAt, cameraTraffic, H, W, type Camera } from './cameras.ts'
-import { rasterizeOwners } from './fleet/software.ts'
+import { rasterizeOwners, renderedLength } from './fleet/software.ts'
 import { cameraInstance, type FleetPose } from './fleet/traffic.ts'
 
 // Match the simulation's entry event, including the frame within a step
 // when the bumper crosses. A pending turn still belongs to its source.
-function approaching(cam: Camera, v: Vehicle, fraction: number) {
+function approaching(cam: Camera, {vehicle:v, model}: FleetPose, fraction: number) {
   if (v.lane.axis !== cam.axis || v.lane.dir !== cam.dir || v.clearing) return false
   const center = v.previous + (v.position - v.previous) * fraction
-  const index = v.passing ? v.next-1 : v.next
+  const front = center + v.length/2
+  // Physics can still reserve the crossing after a shorter mesh has left it.
+  // Keep the source stop only until entry, or while turning out of this lane.
+  const index = v.passing && (v.turn || front < v.passing.at) ? v.next-1 : v.next
   const stop = v.lane.stops[index]
-  if (stop?.id !== cam.junction || center + v.length/2 >= stop.at) return false
-  // The physics tick may already have cleared v.passing. Use the rendered
-  // rear bumper for the handoff, just as we use the front for entry.
+  if (stop?.id !== cam.junction || front >= stop.at) return false
   const previous = v.lane.stops[index-1]
-  return !previous || center - v.length/2 > previous.exit
+  return !previous || front - renderedLength(model) > previous.exit
 }
 
 const w = W / 2, h = H / 2
@@ -26,8 +27,8 @@ const minimumSamples = 4
 export function hasDetection(cam: Camera, traffic: FleetPose[], blink: boolean,
     qualifies?: (laneId: number, speed: number) => boolean) {
   const visible = traffic.filter(p => cameraDepth(cam,p) !== undefined)
-  const eligible = visible.map(({vehicle: v}) =>
-    approaching(cam,v,1) && (!qualifies || qualifies(v.lane.id,v.speed)))
+  const eligible = visible.map(p =>
+    approaching(cam,p,1) && (!qualifies || qualifies(p.vehicle.lane.id,p.vehicle.speed)))
   if (!eligible.some(Boolean)) return false
   const owners = rasterizeOwners(visible.map(p => cameraInstance(p,1,blink)), cam)
   const samples = new Uint8Array(visible.length)
@@ -47,7 +48,7 @@ export function detectVehicles(cam: Camera, traffic: FleetPose[], fraction: numb
 export function detectVisible(cam: Camera, visible: FleetPose[], fraction: number, blink: boolean,
     captured?: Uint32Array) {
   const candidates: Vehicle[] = []
-  const ids = visible.map(({vehicle}) => approaching(cam,vehicle,fraction) ? candidates.push(vehicle) : 0)
+  const ids = visible.map(p => approaching(cam,p,fraction) ? candidates.push(p.vehicle) : 0)
   if (!candidates.length) return []
   // Crossing and departing vehicles participate in the depth pass too.
   const owners = captured ?? rasterizeOwners(visible.map(p => cameraInstance(p,fraction,blink)), cam)

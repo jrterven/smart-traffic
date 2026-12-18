@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cameraDetections, detectVehicles, hasDetection } from '../src/render/detections.ts'
 import { camerasAt, cameraTraffic, H, project, W } from '../src/render/cameras.ts'
+import { buildMesh } from '../src/render/fleet/body.ts'
+import { stride } from '../src/render/fleet/mesh.ts'
 import { models, TrafficSimulation, type Kind, type Vehicle } from '../src/sim/simulation.ts'
 import { type Lane, type ScenarioId, scenarios } from '../src/sim/network.ts'
 
@@ -134,22 +136,34 @@ test('Centro Sur camera 04 drops the hidden Baleno and keeps the partially visib
   assert.equal(at(24,75),true)
 })
 
-test('corridor handoff waits for the interpolated rear to clear the previous exit', () => {
+test('corridor handoff follows the rendered rear including the spare, independently of physics clearance', () => {
   const sim = new TrafficSimulation('central',{seed:42})
   const cam = camerasAt(sim.network,1)[0]
   const ids = (f: number) => detectVehicles(cam,cameraTraffic(sim,f),f).map(d => d.vehicleId)
-  while (sim.time < 1.25) sim.step()
+  while (sim.ticks < 23) sim.step()
   const before = ids(1)
-  const v = sim.vehicles.find(v => v.id === 58)!
+  const {vehicle:v,model} = cameraTraffic(sim,1).find(p => p.vehicle.id === 58)!
+  assert.equal(model.name,'Suzuki Jimny')
+  const {vertices} = buildMesh(model)
+  const rear = Math.min(...vertices.filter((_,i) => i%stride === 0))
+  assert.ok(rear < -model.length/2)
   const exit = v.passing!.exit
   assert.ok(!before.includes(v.id))
+  const detected = () => hasDetection(cam,cameraTraffic(sim,1).filter(p => p.vehicle===v),false)
+  assert.equal(detected(),false)
   sim.step()
-  assert.equal(v.passing,undefined)
-  const clearance = (exit + v.length/2 - v.previous)/(v.position-v.previous)
+  const clearance = (exit + model.length/2 - rear - v.length/2 - v.previous)/(v.position-v.previous)
   assert.ok(clearance > 0 && clearance < 1)
   assert.deepEqual(ids(0),before)
   assert.ok(!ids(clearance-0.001).includes(v.id))
   assert.ok(ids(clearance+0.001).includes(v.id))
+  assert.equal(detected(),true)
+  sim.step()
+  assert.ok(v.passing)
+  assert.ok(ids(1).includes(v.id))
+  sim.step()
+  assert.equal(v.passing,undefined)
+  assert.ok(ids(0).includes(v.id))
 })
 
 test('visibility queries agree with full boxes and speed filters at every junction', () => {

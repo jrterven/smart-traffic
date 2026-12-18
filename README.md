@@ -54,7 +54,9 @@ Open [camera 04 in Centro Sur](https://jrterven.github.io/smart-traffic/?site=ce
 
 ![3D view of the red Chevrolet Aveo with the model selector and paint choices](docs/fleet.webp)
 
-The [catalog](src/render/fleet/catalog.ts) includes 117 designs across 32 makes. It has 100 passenger cars, SUVs and pickups, eight vans, four trucks and five buses. The four other buses remain in the viewer for comparison. You can preview 20 paint colors on any model except QroBus. Proportions and styling are illustrative. For examples of the model names used in Mexico, see [Nissan México](https://www.nissan.com.mx/vehiculos/todos.html) and [Mazda México](https://www.mazda.mx/vehiculos).
+[Seed 438 in Centro Sur](https://jrterven.github.io/smart-traffic/?site=cerro-blanco-fray-luis&camera=3&seed=438) starts with all six Tesla designs on the map. In camera 03, look for the silver Cybertruck alongside the Model 3 at the stop line, with the Model Y Juniper behind the truck. The Juniper has full-width light bars at both ends. The Model S, Model X and original Model Y are also in traffic.
+
+The [catalog](src/render/fleet/catalog.ts) includes 121 designs across 32 makes. It has 104 passenger cars, SUVs and pickups, eight vans, four trucks and five buses. The four other buses remain in the viewer for comparison. The viewer offers 20 standard colors. Five Tesla passenger models also have eight additional finishes used in traffic. The Cybertruck keeps its steel finish and QroBus keeps its blue livery. Proportions and styling are illustrative. For examples of the model names used in Mexico, see [Nissan México](https://www.nissan.com.mx/vehiculos/todos.html) and [Mazda México](https://www.mazda.mx/vehiculos).
 
 For cars, SUVs, vans and trucks, the seeded paint value determines the model and finish. Vehicle dynamics and spacing still use the five simulation classes. The map and cameras share a pose that aligns each model's front bumper with the detector. During playback the road counters follow the interpolated crossing within a 50 ms step. Reports and exports use completed steps.
 
