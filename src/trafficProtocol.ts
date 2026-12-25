@@ -1,4 +1,4 @@
-import { validChanges, type DemandChange, type FlowTarget } from './sim/traffic.ts'
+import { validChanges, type DemandChange, type FlowTarget, type MapRotation } from './sim/traffic.ts'
 import type { ScenarioId } from './sim/network.ts'
 import type { TrafficModel } from './sim/demand.ts'
 
@@ -7,13 +7,14 @@ export interface TrafficRequest {
   runId: string
   revision: number
   scenario: ScenarioId
+  mapRotation?: MapRotation
   model: TrafficModel
   density: number
   sideDemand: number
   active: DemandChange[]
   canUndo?: boolean
   message: string
-  context: {message: string, reply: string}[]
+  context: {message: string, reply: string, mapRotation?: MapRotation}[]
   language: 'es' | 'en'
 }
 export interface Proposal {

@@ -2,6 +2,12 @@
 
 En **Controles**, selecciona el modelo y la semilla. Abre **Chat** en la misma columna. En un teléfono o en las cámaras también puedes usar el botón de conversación sobre el mapa. El código de acceso habilita el chat y el dictado durante una hora. Para enviar, pulsa la flecha o presiona Enter. Mayús + Enter agrega un renglón.
 
+## Orientación del mapa
+
+La aguja roja de la brújula señala el norte. La cabecera del chat también muestra hacia dónde apunta el norte cuando el panel tapa el mapa. Los cruces de Querétaro mantienen el norte arriba. Los corredores de prueba pueden girar para aprovechar el espacio, incluso al abrir las cámaras.
+
+Las indicaciones «arriba», «abajo», «izquierda» y «derecha» se interpretan según la vista al enviar la orden. Si la brújula marca **N →**, «hacia la derecha» significa hacia el norte y «desde la derecha» significa desde el norte. Los puntos cardinales conservan su significado. Si giras la pantalla, las flechas de los ajustes se actualizan y el tráfico sigue en el mismo sentido geográfico.
+
 ## Dictado en vivo
 
 Pulsa el micrófono y permite su uso en el navegador. Cuando veas **Escuchando**, dicta en el idioma de la interfaz. El texto aparece al final del borrador y puede corregirse mientras hablas. **Pausar** libera el micrófono. **Reanudar** abre otra conexión y continúa el mismo mensaje.

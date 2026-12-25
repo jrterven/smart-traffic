@@ -131,3 +131,31 @@ test('only a valid chat session can request single-use Scribe access, with separ
     expect(await failure.text()).not.toContain('private')
   }
 })
+
+test('rotated screen sides reach the model and a rightward arrow resolves to geographic north',async()=>{
+  const args={crossScope:'J2',decision:{kind:'apply',changes:[{entry:'Cross street J2 · → hacia norte (N)',percent:200}]}}
+  const fetch=vi.fn(async (_url:string,_init:RequestInit)=>Response.json({status:'completed',output:[
+    {...output(call),arguments:JSON.stringify(args)},
+  ]}))
+  vi.stubGlobal('fetch',fetch)
+  const jwt=await token()
+  const rotated={...payload,scenario:'central',mapRotation:90,
+    message:'En J2 duplica los que van a la derecha',context:[{message:'¿Dónde está el norte?',reply:'Arriba',mapRotation:0}]}
+  const response=await post(rotated,jwt)
+  expect(await response.json()).toMatchObject({result:{changes:[{targetId:'cross:J2:-1',percent:200}]}})
+  const sent=JSON.parse(String(fetch.mock.calls[0][1].body))
+  const input=JSON.parse(sent.input)
+  expect(input.screenCompass).toEqual({up:'W',right:'N',down:'E',left:'S'})
+  expect(input.recent[0].screenCompass).toEqual({up:'N',right:'E',down:'S',left:'W'})
+  expect(input.entries[0]).toMatchObject({screenFrom:'up',screenToward:'down'})
+  expect(input.entries).toContainEqual(expect.objectContaining({
+    screenFrom:'left',screenToward:'right',aliases:expect.arrayContaining([args.decision.changes[0].entry]),
+  }))
+  const options=sent.tools[0].parameters.properties.decision.anyOf[0].properties.changes.items.properties.entry.enum
+  expect(options).toContain(args.decision.changes[0].entry)
+  expect(options).not.toContain('Cross street J2 · ↑ hacia norte (N)')
+  for (const mapRotation of [null,45,'90',180]) expect((await post({...rotated,mapRotation},jwt)).status).toBe(400)
+  expect((await post({...payload,mapRotation:90},jwt)).status).toBe(400)
+  expect((await post({...payload,context:[{message:'a',reply:'b',mapRotation:180}]},jwt)).status).toBe(400)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

@@ -31,6 +31,8 @@ export function chatWindow(focus:()=>void,onHide:()=>void) {
   const bar = element('div','','chat-bar')
   const back = element('button',t('Controls'))
   const title = element('strong','Chat')
+  const north = element('span','','chat-north')
+  title.append(north)
   const grip = createElement(GripHorizontal)
   const detach = action(tr('Float chat','Desacoplar chat'),ArrowUpRight,()=>open(true))
   const dock = action(tr('Dock right','Acoplar a la derecha'),PanelRight,()=>open(false))
@@ -140,7 +142,7 @@ export function chatWindow(focus:()=>void,onHide:()=>void) {
     draggable(handle,edge)
   }
   sync()
-  return {root, showControls() { if (!root.hidden) close(false) }, counts(n:number) {
+  return {root, north, showControls() { if (!root.hidden) close(false) }, counts(n:number) {
     count.textContent=String(n)
     tab.dataset.count=n ? String(n) : ''
   }}

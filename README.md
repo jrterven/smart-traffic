@@ -99,7 +99,7 @@ See [traffic models, counting rules and CSV fields](docs/controllers.md#traffic-
 
 ## Test corridors
 
-Every test corridor has four independently controlled junctions. Traffic keeps right. The compass shows north when a corridor rotates to fit a portrait screen. Querétaro sites stay north-up.
+Every test corridor has four independently controlled junctions. Traffic keeps right. The red compass needle points north. Test corridors can rotate to fit a tall map area. Querétaro sites stay north-up. Chat interprets left, right, up and down using the view at the time of sending. Rotating the map updates the arrows while preserving the geographic direction of active adjustments.
 
 [![Central Avenue running with four signalized intersections and live controls](docs/simulator.webp)](https://jrterven.github.io/smart-traffic/?site=central)
 
