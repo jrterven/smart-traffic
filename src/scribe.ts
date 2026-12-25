@@ -100,7 +100,11 @@ export function scribeSegment(callbacks:Callbacks) {
       return
     }
     // Partials revise the entire unfinished phrase. Only final segments append.
-    const text=[committed,data.text.trim()].filter(Boolean).join(' ')
+    // Scribe can wrap an entire utterance in quotation marks. The traffic
+    // interpreter treats quotations as examples. Keep quotes inside speech
+    // and leave the user's typed draft untouched.
+    const phrase=data.text.trim().replace(/^(?:"([^"]+)"|“([^“”]+)”|«([^«»]+)»)([.?!]?)$/u,'$1$2$3$4')
+    const text=[committed,phrase].filter(Boolean).join(' ')
     if (text || type==='committed_transcript') callbacks.transcript(text)
     if (type==='committed_transcript') {
       committed=text

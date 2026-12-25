@@ -302,7 +302,8 @@ test('sending by voice waits for the final wording and never sends an interrupte
   await expect(v.field).toHaveValue('Duplica')
   await v.click('Enviar')
   await v.stopped(2)
-  v.emit('Duplica al oriente.',true)
+  // Some spoken commands arrive quoted and would be treated as examples.
+  v.emit('"Duplica al oriente".',true)
   await expect(page.locator('.chat-rule')).toHaveCount(1)
   expect(v.requests.map(r=>r.message)).toEqual(['Duplica al oriente.'])
 })
