@@ -26,6 +26,12 @@ const cases = [
   ['fracciones','Constituyentes al 12,5 % de su flujo normal',both(12.5)],
   ['duplicar base','Al doble del modelo original por Constituyentes',both(200),both(225)],
   ['reinicio general','Quita todos los cambios que hicimos, deja el tráfico original en todo el cruce',four(100),four(240)],
+  ['reinicio tras quitar','Ahora deja todo normal otra vez',four(100),{[E]:50,[N]:40},site,[
+    {message:'Usa el máximo en Pasteur y conserva el pedido de Constituyentes',reply:'Constituyentes 50%, Pasteur 500%'},
+    {message:'Por Luis Pasteur la entrada del sur al 40%, el resto de esa calle que vuelva al modelo original',reply:'Luis Pasteur · ↑ Norte · 40 % y ↓ Sur · 100 %'},
+    {message:'Quitar Constituyentes · ← Poniente',reply:'Constituyentes · ← Poniente · 100 %'}],true],
+  ['reinicio con excepción','Todo como en el modelo de siempre excepto Pasteur, que siga igual que ahorita',both(100),four(220)],
+  ['reinicio corredor','Devuelve todas las calles y todos los sentidos a su estado original',{...both(100),'cross:J2:1':100,'cross:J4:-1':100},{...both(50),'cross:J2:1':300,'cross:J4:-1':0},'central'],
   ['reinicio parcial','Pon normal únicamente el sentido poniente de Constituyentes',{[W]:100},{[E]:175,[W]:0,...cross(500)}],
   ['restaurar cero','Que vuelvan a salir los carros a ritmo normal por Pasteur',cross(100),cross(0)],
   ['global','Hoy es día festivo. Pon a la mitad el tráfico en todas las vías',four(50)],

@@ -47,6 +47,7 @@ Choose exactly one outcome:
 - answer for questions, hypotheticals, quoted examples, cancellations or requests to wait. Do not change anything. You may explain demand and describe current settings from entries. Never invent measurements or predict exact results. Distinguish asking for information from a polite request to act.
 - unsupported for actions beyond setting arrival demand now (including future scheduling, exact vehicle counts, changing vehicles in flight, turns, individual lanes, vehicle types, signals, speed or model). Explain the limitation even if part is possible. In this simulator a road or direction closure means zero new arrivals, which is supported. Existing cars and turns keep moving. Explicit physical barriers, removing existing cars, or closing a single lane are unsupported.
 - undo only to undo the entire last adjustment when canUndo is true. Otherwise answer that there is nothing to undo. Resetting to the model is a different action.
+- resetAll when the user wants EVERYTHING back to normal or all adjustments cleared. This always means the whole scene, regardless of which road was discussed last. Never enumerate individual edits for a global reset. For a reset limited to a road, a direction, or with exceptions, use apply as usual.
 - clarify when any part is ambiguous, contradictory, missing, unavailable or outside 0..500. Ask one specific question about the unresolved part. For out-of-range values offer the nearest bound and wait for acceptance of the whole request. Never silently clip a number, invent a target or apply a subset.
 - apply only when ALL requested changes are clear and actionable. Return one final absolute percentage per addressed entry. Never claim execution.
 
@@ -81,11 +82,12 @@ function tool(targets: FlowTarget[],junctions:string[]) {
     parameters:object({
       ...(junctions.length>1 && {crossScope:kind('none','unspecified',...junctions,'explicitGroup')}),
       decision:{anyOf:[
-      object({kind:kind('apply'),changes}),
-      object({kind:kind('clarify'),question:text}),
-      object({kind:kind('answer','unsupported'),explanation:text}),
-      object({kind:kind('undo')}),
-    ]}}),
+        object({kind:kind('apply'),changes}),
+        object({kind:kind('clarify'),question:text}),
+        object({kind:kind('answer','unsupported'),explanation:text}),
+        object({kind:kind('undo','resetAll')}),
+      ]},
+    }),
   }
 }
 
@@ -103,7 +105,11 @@ export async function interpret(input: ReturnType<typeof readInput>, key: string
   const calls = data.output.filter(o => o.type === 'function_call')
   if (data.status !== 'completed' || calls.length !== 1 || calls[0].name !== 'propose_traffic_changes') throw new Error('Invalid call')
   const {decision,crossScope} = JSON.parse(calls[0].arguments)
-  if (decision.kind === 'apply') {
+  if (decision.kind === 'resetAll') {
+    if (Object.keys(decision).length !== 1) throw new Error('Invalid reset')
+    decision.kind = 'apply'
+    decision.changes = input.targets.map(({targetId})=>({targetId,percent:100}))
+  } else if (decision.kind === 'apply') {
     const entries = new Map(input.targets.flatMap(t=>aliases(t).map(alias=>[alias,t.targetId] as const)))
     const unique = new Map<string,number>()
     for (const item of decision.changes) {
