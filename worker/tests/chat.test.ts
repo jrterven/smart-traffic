@@ -7,7 +7,7 @@ const env = {ACCESS_CODE:'test-only', SESSION_SECRET:'a'.repeat(40), OPENAI_API_
   ALLOWED_ORIGINS:origin, LOGIN:ok, MESSAGES:ok, TOTAL:ok} as unknown as Env
 const payload = {requestId:'a',runId:'b',revision:3,scenario:'constituyentes-pasteur',model:'rush',
   density:60,sideDemand:55,active:[],context:[],message:'Un poco más al oriente en Constituyentes',language:'es'}
-const call = {kind:'apply',changes:[{entry:'Constituyentes · from W · → to E',percent:145}]}
+const call = {kind:'apply',changes:[{entry:'Constituyentes · → hacia este / oriente (E)',percent:145}]}
 const output = (value:unknown) => ({type:'function_call',name:'propose_traffic_changes',arguments:JSON.stringify({decision:value})})
 function post(body:unknown, auth?:string, bindings=env, site=origin, signal?:AbortSignal) {
   return worker.fetch(new Request('https://api.test/v1/' + (auth ? 'traffic/interpret' : 'session'), {
@@ -63,10 +63,18 @@ test('limits context and echoes the caller revision with exactly one validated p
   expect(sent.input).not.toContain(jwt)
   expect(sent.input).not.toContain('private-value')
 })
+test('equivalent entry aliases produce one edit',async()=>{
+  const same={...call,changes:[...call.changes,{entry:'Constituyentes · desde oeste / poniente (W)',percent:145}]}
+  vi.stubGlobal('fetch',async()=>Response.json({status:'completed',output:[output(same)]}))
+  const response=await post(payload,await token())
+  const {result}=await response.json() as {result:{changes:unknown[]}}
+  expect(result.changes).toEqual([{targetId:'avenue:1',percent:145}])
+})
 test('rejects duplicates, invalid batches, cancellations and provider failures',async()=>{
   const jwt = await token()
   for (const items of [[],[output({kind:'undo'})],[output({...call,kind:'answer',explanation:'Extra edits'})],
-    [output(call),output(call)],[output({...call,changes:[...call.changes,{entry:'Constituyentes · from E · ← to W',percent:501}]})],
+    [output(call),output(call)],[output({...call,changes:[...call.changes,{entry:'Constituyentes · ← hacia oeste / poniente (W)',percent:501}]})],
+    [output({...call,changes:[...call.changes,{entry:'Constituyentes · desde oeste / poniente (W)',percent:50}]})],
     [output({...call,kind:'clarify',question:'Where?'})]]) {
     vi.stubGlobal('fetch',async()=>Response.json({status:'completed',output:items}))
     expect((await post(payload,jwt)).status).toBe(502)

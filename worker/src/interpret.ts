@@ -6,10 +6,16 @@ import { proposal, type TrafficRequest } from '../../src/trafficProtocol.ts'
 const short = (s: unknown, max: number) => typeof s === 'string' && s.trim() && s.length <= max
 const between = (n: number, max: number) => Number.isSafeInteger(n) && n >= 0 && n <= max
 
-// Give the model the actual road and bearing instead of the engine's internal
-// signed lane directions. The same sign means different things on each axis.
-function entryName({road,from,toward,mustTurn}: FlowTarget) {
-  return road + ' · from ' + from + ' · ' + headingArrow(toward) + ' ' + (mustTurn ? 'turn only' : 'to '+toward)
+// Resolve the two ways to name an entry on the server. The model can match
+// either an origin or a destination without having to reverse a compass point.
+const names:Record<string,string> = {
+  E:'este / oriente', SE:'sureste', S:'sur', SW:'suroeste',
+  W:'oeste / poniente', NW:'noroeste', N:'norte', NE:'noreste',
+}
+function aliases({road,from,toward,mustTurn}: FlowTarget) {
+  const origin = road + ' · desde ' + names[from] + ' (' + from + ')'
+  const destination = road + ' · ' + headingArrow(toward) + ' hacia ' + names[toward] + ' (' + toward + ')'
+  return mustTurn ? [origin] : [destination,origin]
 }
 
 export function readInput(input: TrafficRequest) {
@@ -25,7 +31,7 @@ export function readInput(input: TrafficRequest) {
   return { targets, data: {
     language, model, density, sideDemand, canUndo:input.canUndo===true, scenario: scenarios[input.scenario].name,
     entries: targets.map(t => ({
-      entry:entryName(t),from:t.from,toward:t.toward,mustTurn:t.mustTurn,
+      aliases:aliases(t),mustTurn:t.mustTurn,
       percent:active.find(a => a.targetId === t.targetId)?.percent ?? 100,
     })),
     recent:context.map(({message,reply}) => ({message,reply})), message,
@@ -43,7 +49,7 @@ Choose exactly one outcome:
 - apply only when ALL requested changes are clear and actionable. Return one final absolute percentage per addressed entry. Never claim execution.
 
 Location and context:
-entries contains all real incoming directions. from is origin and toward is destination (E oriente/derecha, W poniente/izquierda, N norte/arriba, S sur/abajo). The location of an entrance or access is the side vehicles arrive FROM. An arrow or a direction of travel describes where they are headed TO. Check each requested origin and destination independently, especially on diagonal roads. mustTurn approaches from its origin and cannot go straight. Do not infer an unavailable direction from its opposite.
+entries contains all real incoming directions. Each row is one flow. Use exactly ONE alias for it, matching the user's perspective. Select a destination (hacia) for travel direction, arrows or a route headed to a place. Select an origin (desde) for the entrance location or where vehicles come from. Do not reverse compass points. E is east/right, W west/left, N north/up, S south/down. mustTurn entries cannot go straight. Do not infer an unavailable direction from its opposite.
 An unqualified named road covers its available directions. If the user explicitly requires a missing direction, clarify. A specific exception overrides a broader rule. Respect exclusions. A general change to the whole scene requires global scope. When the location is missing and recent context does not identify it, ask which road or whether they mean all traffic.
 Use recent exchanges to resolve references and complete pending requests after clarification. A new independent instruction replaces an unresolved request. The current values in entries always take precedence over history.
 
@@ -58,7 +64,7 @@ function tool(targets: FlowTarget[]) {
   const kind = (...values:string[]) => ({type:'string',enum:values})
   const text = {type:'string',minLength:1,maxLength:600}
   const changes = {type:'array',minItems:1,maxItems:targets.length,items:object({
-    entry:kind(...targets.map(entryName)),percent:{type:'number',minimum:0,maximum:500},
+    entry:kind(...targets.flatMap(aliases)),percent:{type:'number',minimum:0,maximum:500},
   })}
   // A read-only answer cannot carry edits. The browser owns the undo stack.
   return {
@@ -86,11 +92,16 @@ export async function interpret(input: ReturnType<typeof readInput>, key: string
   if (data.status !== 'completed' || calls.length !== 1 || calls[0].name !== 'propose_traffic_changes') throw new Error('Invalid call')
   const {decision} = JSON.parse(calls[0].arguments)
   if (decision.kind === 'apply') {
-    const entries = new Map(input.targets.map(t=>[entryName(t),t.targetId]))
-    decision.changes = decision.changes.map((item:{entry:string,percent:number})=>{
-      if (Object.keys(item).length!==2 || !entries.has(item.entry)) throw new Error('Unknown entry')
-      return {targetId:entries.get(item.entry),percent:item.percent}
-    })
+    const entries = new Map(input.targets.flatMap(t=>aliases(t).map(alias=>[alias,t.targetId] as const)))
+    const unique = new Map<string,number>()
+    for (const item of decision.changes) {
+      const id = entries.get(item.entry)
+      if (Object.keys(item).length!==2 || !id) throw new Error('Unknown entry')
+      // Both aliases can be returned for the same one-way entrance.
+      if (unique.has(id) && unique.get(id)!==item.percent) throw new Error('Conflicting directions')
+      unique.set(id,item.percent)
+    }
+    decision.changes = Array.from(unique,([targetId,percent])=>({targetId,percent}))
   }
   const result = proposal({changes:[],question:'',explanation:'',...decision},input.targets)
   if (result.kind === 'undo' && !input.data.canUndo) throw new Error('No undo available')
