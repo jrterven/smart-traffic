@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { ArrowUp, Bookmark, ChevronDown, createElement, KeyRound, MessageCircle, SlidersHorizontal, X } from 'lucide'
+import { dictation } from './dictation.ts'
 import { chatWindow, element, action, tr } from './chatWindow.ts'
 import { clock, profiles, roadLabel } from './labels.ts'
 import { spanish, t } from './locale.ts'
@@ -66,7 +67,7 @@ export function trafficChat(options:Options) {
   const chat = chatWindow(()=>{
     if(endpoint) (token ? draft : code).focus({preventScroll:true})
     scroll()
-  })
+  },()=>voice.hide())
   const rules = element('details','','chat-rules')
   rules.open=true
   const summary = element('summary',tr('Active adjustments','Ajustes activos'))
@@ -95,7 +96,7 @@ export function trafficChat(options:Options) {
       'Ajusta las llegadas por vía o sentido. El 100\u00a0% sigue el modelo elegido.')),example)
   history.append(intro)
   const bottom = element('div','','chat-bottom')
-  const archive = action(t('My sequences'),Bookmark,options.library,true)
+  const archive = action(t('My sequences'),Bookmark,()=>{voice.hide();options.library()},true)
   const feedback = element('div','','chat-feedback')
   feedback.setAttribute('role','status')
   const login = element('form','','chat-field')
@@ -103,9 +104,23 @@ export function trafficChat(options:Options) {
   unlock.type = 'submit'
   login.append(code,unlock)
   const composer = element('div','','chat-field')
-  const send = action(tr('Send','Enviar'),ArrowUp,()=>void submit(draft.value))
-  composer.append(draft,send)
-  const help = element('small',tr('Enter sends · Shift + Enter for a new line','Enter envía · Mayús + Enter añade una línea'))
+  composer.append(draft)
+  const voice=dictation({
+    composer,draft,sync:syncInput,fail,submit:()=>void submit(draft.value),
+    context:()=>tr('Traffic percentage on ','Porcentaje de tráfico en ')+roadLabel(timeline.targets[0].road).slice(0,22)+':',
+    report:message=>{feedback.textContent=message},
+    token:async signal=>{
+      if (!token || Date.now()>=expires) throw 401
+      const data=await post('traffic/dictation-token',{},token,signal)
+      if (!data.token || typeof data.token!=='string') throw Error()
+      return data.token
+    },
+  })
+  const send = action(tr('Send','Enviar'),ArrowUp,voice.send)
+  send.classList.add('chat-send')
+  composer.append(send)
+  const tip = tr('Enter sends · Shift + Enter for a new line','Enter envía · Mayús + Enter añade una línea')
+  const help = element('small',tip)
   bottom.append(archive,feedback,login,composer,help)
   chat.root.append(rules,replay,history,bottom)
 
@@ -114,8 +129,10 @@ export function trafficChat(options:Options) {
     login.hidden = !!token || !endpoint
     composer.hidden = help.hidden = !token
     draft.disabled = blocked
-    send.disabled = !!pending || blocked || !draft.value.trim()
-    example.disabled = blocked || !endpoint
+    help.textContent=draft.readOnly ? tr('ElevenLabs · Stop to review before sending','ElevenLabs · Detén para revisar antes de enviar') : tip
+    const busy=voice.sync(!!pending || blocked || !token)
+    send.disabled = busy || !!pending || blocked || !draft.value.trim()
+    example.disabled = blocked || !endpoint || draft.readOnly
     if (!endpoint) feedback.textContent=tr('Chat offline. Saved sequences are available.','Chat sin conexión. Puedes usar tus secuencias.')
   }
   function scroll() {history.scrollTop = history.scrollHeight}
@@ -169,7 +186,7 @@ export function trafficChat(options:Options) {
   draft.onkeydown=e=>{
     if (e.key==='Enter' && !e.isComposing && !e.shiftKey) {
       e.preventDefault()
-      if (!e.repeat && !send.disabled) void submit(draft.value)
+      if (!e.repeat && !send.disabled) voice.send()
     }
   }
   function cancel() {
@@ -249,7 +266,7 @@ export function trafficChat(options:Options) {
 
   async function submit(text:string,again=false) {
     const message=text.trim()
-    if (!message || pending || draft.disabled) return
+    if (!message || pending || draft.disabled || draft.readOnly) return
     if (!token || Date.now() >= expires) {retry=message;fail(401);return}
     const controller=new AbortController()
     pending=controller
@@ -284,7 +301,7 @@ export function trafficChat(options:Options) {
           for (const target of timeline.targets) {
             const label=roadLabel(target.road)+' · '+direction(target)
             const choose=element('button',label)
-            choose.onclick=()=>{draft.value=label;draft.focus();syncInput()}
+            choose.onclick=()=>{if (draft.readOnly) return;draft.value=label;draft.focus();syncInput()}
             choices.append(choose)
           }
           row.append(choices)
@@ -309,6 +326,7 @@ export function trafficChat(options:Options) {
     const reset=current.demand!==timeline
     if (!reset && next===lastPhase && timeline.revision===revision && timeline.waiting===waiting) return
     if (reset || next==='finished') {
+      voice.cancel()
       cancel()
       runId=newId()
       if (current!==sim) {

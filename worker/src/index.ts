@@ -33,7 +33,8 @@ async function handle(request: Request, env: Env) {
   const reply = (status: number, body: object = {status}) => Response.json(body,{status,headers})
   const path = new URL(request.url).pathname
   const login = path === '/v1/session'
-  if (!login && path !== '/v1/traffic/interpret') return reply(404)
+  const dictation = path === '/v1/traffic/dictation-token'
+  if (!login && !dictation && path !== '/v1/traffic/interpret') return reply(404)
   if (request.method === 'OPTIONS') return new Response(null,{status:204,headers})
   if (request.method !== 'POST') return reply(405)
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return reply(415)
@@ -49,7 +50,8 @@ async function handle(request: Request, env: Env) {
       const {payload} = await jwtVerify(auth.slice(7),key,{algorithms:['HS256'],issuer,audience:origin,requiredClaims:['exp','jti']})
       session = payload.jti!
     } catch { return reply(401) }
-    if (!(await env.MESSAGES.limit({key:session})).success) return reply(429)
+    const limiter = dictation ? env.DICTATION : env.MESSAGES
+    if (!(await limiter.limit({key:session})).success) return reply(429)
   }
   let input
   try { input = await readBody(request) } catch (error) { return reply(error instanceof RangeError ? 413 : 400) }
@@ -60,6 +62,22 @@ async function handle(request: Request, env: Env) {
     const token = await new SignJWT({}).setProtectedHeader({alg:'HS256'}).setIssuer(issuer)
       .setAudience(origin).setIssuedAt().setExpirationTime(expires).setJti(crypto.randomUUID()).sign(key)
     return reply(200,{token,expires})
+  }
+  if (dictation) {
+    if (!env.ELEVEN_LABS_API_KEY) return reply(503)
+    if (!(await env.DICTATION_TOTAL.limit({key:'dictation'})).success) return reply(429)
+    // The browser sends audio directly to Scribe. Never forward provider error bodies or credentials.
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(8000)])
+    try {
+      signal.throwIfAborted()
+      const result = await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',{
+        method:'POST', headers:{'xi-api-key':env.ELEVEN_LABS_API_KEY}, redirect:'manual', signal,
+      })
+      if (!result.ok) return reply(result.status === 429 ? 429 : 502)
+      const {token} = await result.json() as {token:unknown}
+      if (typeof token !== 'string' || !token.trim()) return reply(502)
+      return reply(200,{token})
+    } catch { return reply(signal.aborted ? 504 : 502) }
   }
   let validated
   try { validated = readInput(input) } catch { return reply(400) }

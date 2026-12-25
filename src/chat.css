@@ -17,7 +17,7 @@ aside.chat-open > :not(#traffic-chat) { display: none }
   --gutter: clamp(14px,1.25vw,22px); container-type: size;
 }
 #traffic-chat.floating {
-  position: fixed; z-index: 9; border: 1px solid #424950; border-radius: 17px;
+  position: fixed; z-index: 9; max-width: calc(100vw - 12px); max-height: calc(100dvh - 12px); border: 1px solid #424950; border-radius: 17px;
   box-shadow: 0 15px 58px #0008, 0 2px 9px #0005;
 }
 .chat-bar {
@@ -72,8 +72,30 @@ aside.chat-open > :not(#traffic-chat) { display: none }
 .chat-field:focus-within, #library input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px #61e8b716 }
 .chat-field input, .chat-field textarea { border: none; min-width: 0; flex: 1; width: 100%; resize: none; background: none; font: inherit; line-height: 1.5; padding: 3px; outline: none; color: #f6f8fb }
 .chat-field ::placeholder, #traffic-chat small { color: var(--muted); font-size: 12px }
-.chat-field .icon-button { background: var(--accent); color: #112920; align-self: flex-end }
-.chat-field .icon-button:hover { color: #112920; background: #9eefd2 }
+.chat-field .icon-button { color: #e2e7ee; background: #343b44; align-self: flex-end; flex-shrink: 0 }
+.chat-field .icon-button:hover { background: #49535d; color: white }
+.chat-field .chat-send, form.chat-field .icon-button { color: #112920; background: var(--accent) }
+.chat-field .chat-send:hover, form.chat-field .icon-button:hover { color: #112920; background: #9eefd2 }
+.chat-field .dictate { background: transparent; color: #d6e0ea }
+#traffic-chat .chat-field .dictate svg { width: 19px; height: 19px }
+.chat-field:has(.voice-status:not([hidden])) { flex-wrap: wrap; gap: 6px; border-color: #558a7a }
+.chat-field textarea[readonly] { flex-basis: 100%; scrollbar-width: thin }
+.voice-status { display: flex; align-items: center; gap: 7px; min-height: 31px; margin-right: auto;
+  color: var(--accent); font-size: 12px; font-weight: 550; padding-left: 4px }
+.voice-status::before { content: ''; background: currentColor; width: 7px; height: 7px; border-radius: 50% }
+.voice-timer { color: #c1cbd3; font: 500 12px 'JetBrains Mono', monospace }
+.chat-field[data-voice="paused"] .voice-status { color: #f5c876 }
+.chat-field .voice-stop { color: #ff9e98; background: #4a3237 }
+.chat-field .voice-stop:hover { background: #744147; color: #ffe8e7 }
+.chat-field .voice-stop svg { fill: currentColor; padding: 2px }
+@media (prefers-reduced-motion: no-preference) {
+  [data-voice="listening"] .voice-status::before { animation: voice-pulse 1.6s ease-out infinite }
+}
+@keyframes voice-pulse { from { box-shadow: 0 0 0 0 #61e8b77a } to { box-shadow: 0 0 0 6px #61e8b700 } }
+@container (max-width: 310px) {
+  .voice-status { font-size: 11px; gap: 5px }
+  .voice-timer { font-size: 11px }
+}
 .chat-bottom > small { display: block; margin-top: 8px; text-align: center }
 #traffic-chat .chat-bottom > small { font-size: 10.5px }
 .chat-replay, .chat-feedback:not(:empty) { padding: 9px 11px; background: #243431; font-size: 12px; line-height: 1.45; color: #ceeee3 }
@@ -97,6 +119,7 @@ aside.chat-open > :not(#traffic-chat) { display: none }
 .sequence-actions button:hover { text-decoration: underline }
 @media (max-width: 970px) {
   .panel-title { gap: 9px }
+  #traffic-chat .chat-field .icon-button { width: 35px; height: 35px }
   .panel-title #reset { margin-right: 0 }
   .chat-field textarea, .chat-field input, #library input { font-size: 16px }
   #chat-restore { bottom: 96px; right: calc(var(--inset) + 46px); padding: 9px; font-size: 0; gap: 0 }

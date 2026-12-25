@@ -19,7 +19,7 @@ export function action(label:string, icon:IconNode, handler:()=>void, text=false
   return button
 }
 
-export function chatWindow(focus:()=>void) {
+export function chatWindow(focus:()=>void,onHide:()=>void) {
   const panel = document.querySelector('aside')!
   const tab = document.querySelector<HTMLButtonElement>('#tab-chat')!
   const controls = document.querySelector<HTMLButtonElement>('#tab-controls')!
@@ -62,6 +62,7 @@ export function chatWindow(focus:()=>void) {
   }
   function sync() {
     const panelVisible = panel.getClientRects().length > 0
+    if (!root.hidden && !floating && !panelVisible) onHide()
     restore.hidden = panelVisible ? !minimized : floating && !root.hidden
   }
   function open(float:boolean) {
@@ -90,6 +91,7 @@ export function chatWindow(focus:()=>void) {
   function close(minimize:boolean) {
     minimized = minimize
     root.hidden=true
+    onHide()
     panel.classList.remove('chat-open')
     if (overlay() && !floating && minimize) document.body.classList.remove('show-panel')
     if (!minimize) floating=false

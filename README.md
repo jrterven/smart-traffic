@@ -66,6 +66,8 @@ WebGL 2 renders wheel motion, steering, reflections, shadows and lights. If WebG
 
 Choose a model, start a trial and open **Chat** next to **Controls**. Enter the access code and describe the change in your own words. At Constituyentes × Luis Pasteur, try “Double eastbound arrivals on Constituyentes and stop new cars coming back.” The panel shows each direction. A follow-up replaces that direction's setting. The × returns it to the current model's original rate. Zero stops new arrivals while cars on the road continue.
 
+Tap the microphone to dictate with ElevenLabs Scribe V2 Realtime. You can pause and resume, stop to edit the transcript, or send directly with the arrow. Dictation requires microphone permission and HTTPS or localhost.
+
 Use **Results → Save sequence** to keep the timing of the changes, including removals. **My sequences** lets you import, export, replay and compare runs locally without an access code. Review the [chat setup, limits and sequence format](docs/traffic-chat.md) for details.
 
 ## Backtest a controller
