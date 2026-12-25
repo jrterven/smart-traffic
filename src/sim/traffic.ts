@@ -14,7 +14,18 @@ export interface TrafficPlan { initialDemand: DemandChange[], events: DemandEven
 
 export const MAX_PERCENT = 500
 export const bearings = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
-export const headingArrow = (bearing:string) => '→↘↓↙←↖↑↗'[bearings.indexOf(bearing)]
+export type MapRotation = 0 | 90
+const sides = ['right','down-right','down','down-left','left','up-left','up','up-right']
+
+// Keep geographic bearings and flow IDs fixed. Only their screen positions rotate.
+function screenIndex(bearing:string, rotation:MapRotation) {
+  return (bearings.indexOf(bearing) + rotation / 45) % bearings.length
+}
+export const headingArrow = (bearing:string, rotation:MapRotation = 0) => '→↘↓↙←↖↑↗'[screenIndex(bearing,rotation)]
+export const screenSide = (bearing:string, rotation:MapRotation) => sides[screenIndex(bearing,rotation)]
+export function screenCompass(rotation:MapRotation) {
+  return Object.fromEntries(['N','E','S','W'].map(bearing=>[screenSide(bearing,rotation),bearing]))
+}
 
 function bearing(lane: Lane, end: number) {
   if (!lane.path) return lane.axis === 'avenue' ? (end > 0 ? 'E' : 'W') : (end > 0 ? 'S' : 'N')

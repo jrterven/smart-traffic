@@ -98,6 +98,8 @@
   #aerial { width: 42px; padding: 0 }
 }
 @container map (max-width: 770px) {
+  #scale { display: none }
+  .compass-face { width: 60px; height: 60px }
   #cameras span { display: none }
   #cameras { width: 42px; padding: 0 }
   #stats { width: min(330px, calc(100% - 76px)) }
@@ -147,7 +149,8 @@
   .camera-header { padding: 4px 10px; gap: 2px }
   .camera-header h3 { font-size: 13px; gap: 6px }
   .camera-large #camera-panel { padding-bottom: 74px }
-  .camera-open .zoom, .camera-open .compass { display: none }
+  .camera-open .zoom, .camera-open #scale { display: none }
+  .camera-open .compass-face { width: 52px; height: 52px }
 }
 @media (max-width: 560px), (max-height: 550px) {
   .grid #camera-feeds { gap: 4px }
@@ -159,7 +162,9 @@
   .camera-open #stats, .camera-open #camera-picker { display: none }
   .camera-open #map-space .playback { transform: translateX(-50%) scale(.88) }
   .map-tools { flex-direction: row }
-  .compass { display: none }
+  .compass, .city .compass { bottom: 78px }
+  .compass-face { width: 52px; height: 52px }
+  #scale { display: none }
   .zoom { bottom: 12px }
   #stats { max-width: calc(100% - 190px) }
   .camera-open #stop span, .camera-open .playback .bar { display: none }

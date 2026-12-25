@@ -30,7 +30,7 @@ import { fleetViewer } from './fleetViewer.ts'
 import { trafficChat } from './chat.ts'
 import { sequenceLibrary } from './library.ts'
 import type { Replay } from './sequences.ts'
-import type { TrafficPlan } from './sim/traffic.ts'
+import { screenCompass, type MapRotation, type TrafficPlan } from './sim/traffic.ts'
 
 const icons = { Activity, ArrowUpRight, BookOpen, ChevronLeft, Keyboard, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity: InfinityIcon, LayoutGrid, Link2, Route, Square,
@@ -268,6 +268,8 @@ for (const key of Object.keys(view.layers) as (keyof typeof view.layers)[]) {
   const input = get<HTMLInputElement>('#' + key)
   input.onchange = () => { view.layers[key] = input.checked }
 }
+const compassFace = get('.compass-face')
+let mapRotation: MapRotation = 0
 view.changed = (scale, rotation, topSignal) => {
   const stage = get('#map-space')
   stage.classList.toggle('compact-metrics', topSignal < 217)
@@ -276,7 +278,19 @@ view.changed = (scale, rotation, topSignal) => {
   const meters = scale > 12 ? 5 : scale > 6 ? 10 : 20
   get('#scale').style.width = Math.round(meters * scale) + 'px'
   get('#scale').textContent = meters + ' m'
-  get('.north svg').style.transform = rotation ? 'rotate(90deg)' : ''
+  const angle = rotation ? 90 : 0
+  if (angle === mapRotation && compassFace.hasAttribute('aria-label')) return
+  mapRotation = angle
+  const directions = screenCompass(mapRotation)
+  for (const label of compassFace.querySelectorAll<SVGTextElement>('[data-side]')) {
+    const bearing = directions[label.dataset.side!]
+    label.textContent = spanish && bearing === 'W' ? 'O' : bearing
+    label.classList.toggle('north', bearing === 'N')
+  }
+  get('.compass-needle').setAttribute('transform', 'rotate(' + angle + ')')
+  compassFace.setAttribute('aria-label', spanish ?
+    (rotation ? 'Brújula, norte a la derecha' : 'Brújula, norte arriba') :
+    (rotation ? 'Compass, north to the right' : 'Compass, north up'))
 }
 view.home()
 view.select = id => {
@@ -353,6 +367,7 @@ const openLibrary = sequenceLibrary({
   compare: run => panel.compareSequence(run),
 })
 const chat = trafficChat({
+  rotation: () => mapRotation,
   simulation: () => sim, phase: () => phase, library: () => void openLibrary(),
   apply(changes) {
     const effective = sim.demand.queue(changes)

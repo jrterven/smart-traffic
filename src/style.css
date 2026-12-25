@@ -145,8 +145,10 @@ input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px #61e8b71a 
 .rates { display: flex; gap: 2px }
 .rates button { height: 34px; min-width: 38px; padding: 0 8px; font-size: 13px; color: #c1c5cd; font-weight: 560 }
 .rates [aria-pressed=true] { color: var(--accent); background: #5ce8b61f }
-.compass { display: flex; align-items: end; left: var(--inset); bottom: var(--inset); gap: 12px; filter: drop-shadow(0px 1px 2.5px #000) }
-.north { display: flex; align-items: center; flex-direction: column; font-weight: 700; font-size: 12px; gap: 3px }
+.compass { display: flex; align-items: end; left: var(--inset); bottom: var(--inset); gap: 12px; pointer-events: none; filter: drop-shadow(0 2px 3px #0008) }
+.compass-face { width: 72px; height: 72px; flex: none }
+.compass-labels { fill: #f5f8fc; font-size: 12px; font-weight: 650 }
+.compass-labels .north { fill: #ff8183; font-weight: 800 }
 #scale { border: solid #fff; border-width: 0 2px 2px; border-top: 0; font-size: 11px; font-weight: 600; height: 6px; line-height: 0; text-align: center; margin-bottom: 2px; white-space: nowrap; text-indent: 0; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 9px }
 #inspect { top: calc(var(--inset) + 132px); left: var(--inset); width: 243px; padding: 11px 16px 16px; font-size: 13px }
 #inspect > div { display: flex; align-items: center; gap: 9px; line-height: 2.1 }
@@ -246,6 +248,7 @@ header .menu-anchor { min-width: 0 }
   .rates button { font-size: 12px; min-width: 29px; padding: 0 5px }
   #run { height: 39px; width: 39px }
   .compass { bottom: 85px }
+  .compass-face { width: 60px; height: 60px }
   #guide { max-height: 85vh }
   dialog { padding: 18px }
 }

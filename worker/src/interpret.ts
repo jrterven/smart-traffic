@@ -1,6 +1,6 @@
 import { network, scenarios } from '../../src/sim/network.ts'
 import { trafficModels } from '../../src/sim/demand.ts'
-import { flowTargets, headingArrow, validChanges, type FlowTarget } from '../../src/sim/traffic.ts'
+import { flowTargets, headingArrow, screenCompass, screenSide, validChanges, type FlowTarget, type MapRotation } from '../../src/sim/traffic.ts'
 import { proposal, type TrafficRequest } from '../../src/trafficProtocol.ts'
 
 const short = (s: unknown, max: number) => typeof s === 'string' && s.trim() && s.length <= max
@@ -12,9 +12,9 @@ const names:Record<string,string> = {
   E:'este / oriente', SE:'sureste', S:'sur', SW:'suroeste',
   W:'oeste / poniente', NW:'noroeste', N:'norte', NE:'noreste',
 }
-function aliases({road,from,toward,mustTurn}: FlowTarget) {
+function aliases({road,from,toward,mustTurn}: FlowTarget, rotation:MapRotation) {
   const origin = road + ' · desde ' + names[from] + ' (' + from + ')'
-  const destination = road + ' · ' + headingArrow(toward) + ' hacia ' + names[toward] + ' (' + toward + ')'
+  const destination = road + ' · ' + headingArrow(toward,rotation) + ' hacia ' + names[toward] + ' (' + toward + ')'
   return mustTurn ? [origin] : [destination,origin]
 }
 
@@ -25,6 +25,9 @@ export function readInput(input: TrafficRequest) {
       !between(input.density, 100) || !between(input.sideDemand, 150) || !['es','en'].includes(input.language) ||
       !Array.isArray(input.active) || !Array.isArray(input.context) || input.context.length > 3 ||
       !input.context.every(item => short(item?.message, 1200) && short(item?.reply, 1200))) throw new Error('Invalid request')
+  const {mapRotation=0}=input
+  const validRotation=(angle:unknown)=>angle===0 || (angle===90 && !scenarios[input.scenario].site)
+  if (!validRotation(mapRotation) || !input.context.every(({mapRotation=0})=>validRotation(mapRotation))) throw new Error('Invalid map orientation')
   const targets = flowTargets(network(input.scenario))
   const junctions = scenarios[input.scenario].sides.map((_,i)=>'J'+(i+1))
   const active = input.active.length ? validChanges(input.active, targets) : []
@@ -32,11 +35,13 @@ export function readInput(input: TrafficRequest) {
   return { targets, junctions, data: {
     language, model, density, sideDemand, canUndo:input.canUndo===true, scenario: scenarios[input.scenario].name,
     ...(junctions.length>1 && {distinctCrossStreets:junctions}),
+    screenCompass:screenCompass(mapRotation),
     entries: targets.map(t => ({
-      aliases:aliases(t),mustTurn:t.mustTurn,
+      aliases:aliases(t,mapRotation),mustTurn:t.mustTurn,
+      screenFrom:screenSide(t.from,mapRotation),screenToward:screenSide(t.toward,mapRotation),
       percent:active.find(a => a.targetId === t.targetId)?.percent ?? 100,
     })),
-    recent:context.map(({message,reply}) => ({message,reply})), message,
+    recent:context.map(({message,reply,mapRotation=0}) => ({message,reply,screenCompass:screenCompass(mapRotation)})), message,
   }}
 }
 
@@ -52,7 +57,8 @@ Choose exactly one outcome:
 - apply only when ALL requested changes are clear and actionable. Return one final absolute percentage per addressed entry. Never claim execution.
 
 Location and context:
-entries contains all real incoming directions. Each row is one flow. Use exactly ONE alias for it, matching the user's perspective. Select a destination (hacia) for travel direction, arrows or a route headed to a place. Select an origin (desde) for the entrance location or where vehicles come from. Do not reverse compass points. E is east/right, W west/left, N north/up, S south/down. mustTurn entries cannot go straight. Do not infer an unavailable direction from its opposite.
+entries contains all real incoming directions. Each row is one flow. Use exactly ONE alias for it, matching the user's perspective. Select a destination (hacia) for travel direction, arrows or a route headed to a place. Select an origin (desde) for the entrance location or where vehicles come from. mustTurn entries cannot go straight. Do not infer an unavailable direction from its opposite.
+Use the current screenCompass for visual directions and arrows. The map can rotate. For movement toward a side of the screen match screenToward. For arrivals FROM that side match screenFrom. Compass names are always geographic (E east/oriente, W west/poniente, N north, S south), regardless of rotation. A vehicle turning left or right is a maneuver, not a screen direction. If the indicated direction is impossible for that street, ask for clarification. Each recent exchange has its own screenCompass. Preserve the geographic flow when referring to a previous change, even after rotation.
 An unqualified named road covers its available directions. If the user explicitly requires a missing direction, clarify. A specific exception overrides a broader rule. Respect exclusions. A general change to the whole scene requires global scope. When the location is missing and recent context does not identify it, ask which road or whether they mean all traffic.
 Use recent exchanges to resolve references and complete pending requests after clarification. A new independent instruction replaces an unresolved request. The current values in entries always take precedence over history.
 
@@ -70,11 +76,11 @@ An unidentified singular cross street is ambiguous even when the main avenue is 
 Use explicitGroup only when the user names several junctions or explicitly asks for a group, all cross streets or the entire scene. Two directions of one road are still ONE road.
 When the user supplies the missing junction, apply ALL parts of the pending request together.`
 
-function tool(targets: FlowTarget[],junctions:string[]) {
+function tool(entries: ReturnType<typeof readInput>['data']['entries'],junctions:string[]) {
   const kind = (...values:string[]) => ({type:'string',enum:values})
   const text = {type:'string',minLength:1,maxLength:600}
-  const changes = {type:'array',minItems:1,maxItems:targets.length,items:object({
-    entry:kind(...targets.flatMap(aliases)),percent:{type:'number',minimum:0,maximum:500},
+  const changes = {type:'array',minItems:1,maxItems:entries.length,items:object({
+    entry:kind(...entries.flatMap(e=>e.aliases)),percent:{type:'number',minimum:0,maximum:500},
   })}
   // A read-only answer cannot carry edits. The browser owns the undo stack.
   return {
@@ -96,7 +102,7 @@ export async function interpret(input: ReturnType<typeof readInput>, key: string
     method:'POST', signal,
     headers:{'Content-Type':'application/json', Authorization:'Bearer ' + key},
     body:JSON.stringify({model:'gpt-6-luna',reasoning:{effort},store:false,max_output_tokens:1600,
-      parallel_tool_calls:false,tool_choice:'required',tools:[tool(input.targets,input.junctions)],
+      parallel_tool_calls:false,tool_choice:'required',tools:[tool(input.data.entries,input.junctions)],
       instructions:instructions+(input.junctions.length>1 ? corridorInstructions : ''),
       input:JSON.stringify(input.data)}),
   })
@@ -110,7 +116,7 @@ export async function interpret(input: ReturnType<typeof readInput>, key: string
     decision.kind = 'apply'
     decision.changes = input.targets.map(({targetId})=>({targetId,percent:100}))
   } else if (decision.kind === 'apply') {
-    const entries = new Map(input.targets.flatMap(t=>aliases(t).map(alias=>[alias,t.targetId] as const)))
+    const entries = new Map(input.data.entries.flatMap((e,i)=>e.aliases.map(alias=>[alias,input.targets[i].targetId] as const)))
     const unique = new Map<string,number>()
     for (const item of decision.changes) {
       const id = entries.get(item.entry)

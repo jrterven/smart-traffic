@@ -5,7 +5,7 @@ import { chatWindow, element, action, tr } from './chatWindow.ts'
 import { clock, profiles, roadLabel } from './labels.ts'
 import { spanish, t } from './locale.ts'
 import { proposal, type TrafficRequest } from './trafficProtocol.ts'
-import { bearings, headingArrow, type DemandChange, type FlowTarget } from './sim/traffic.ts'
+import { bearings, headingArrow, type DemandChange, type FlowTarget, type MapRotation } from './sim/traffic.ts'
 import type { TrafficSimulation } from './sim/simulation.ts'
 
 const configured = import.meta.env.VITE_CHAT_API
@@ -14,9 +14,8 @@ const endpoint = configured === 'off' ? '' : configured ?? (import.meta.env.DEV 
 const compass = spanish ? ['Oriente','Sureste','Sur','Suroeste','Poniente','Noroeste','Norte','Noreste'] :
   ['East','Southeast','South','Southwest','West','Northwest','North','Northeast']
 function direction(target:FlowTarget) {
-  const index = bearings.indexOf(target.toward)
-  return headingArrow(target.toward) + ' ' + (target.mustTurn ?
-    t('From') + ' ' + compass[bearings.indexOf(target.from)] : compass[index])
+  return target.mustTurn ? t('From') + ' ' + compass[bearings.indexOf(target.from)] :
+    compass[bearings.indexOf(target.toward)]
 }
 async function post(path:string, data:object, token?:string, signal?:AbortSignal) {
   const timeout = AbortSignal.timeout(30000)
@@ -29,19 +28,22 @@ async function post(path:string, data:object, token?:string, signal?:AbortSignal
 }
 
 interface Options {
+  rotation:()=>MapRotation
   simulation:()=>TrafficSimulation
   phase:()=>string
   library:()=>void
   apply:(changes:DemandChange[])=>DemandChange[]
 }
 export function trafficChat(options:Options) {
-  const {simulation,phase} = options
+  const {simulation,phase,rotation} = options
+  let lastRotation:MapRotation|undefined
   let token = ''
   let expires = 0
   let context:TrafficRequest['context'] = []
   const undo:DemandChange[][] = []
   let pending:AbortController | undefined
   let retry = ''
+  let retryRotation:MapRotation = 0
   let sim = simulation()
   let timeline = sim.demand
   // Correlation IDs carry no authorization. getRandomValues also works on
@@ -196,6 +198,22 @@ export function trafficChat(options:Options) {
     feedback.textContent=tr('The simulation changed. Request discarded.','La simulación cambió. Se descartó la solicitud.')
   }
 
+  function arrow(target:FlowTarget) {
+    const el=element('span',headingArrow(target.toward,rotation()))
+    el.dataset.toward=target.toward
+    return el
+  }
+  function orient() {
+    const angle=rotation()
+    if (lastRotation===angle) return
+    lastRotation=angle
+    chat.north.textContent='N '+headingArrow('N',angle)
+    chat.north.title=angle ? tr('North is to the right','Norte a la derecha') : tr('North is up','Norte arriba')
+    for (const el of chat.root.querySelectorAll<HTMLElement>('[data-toward]')) {
+      el.textContent=headingArrow(el.dataset.toward!,angle)
+    }
+  }
+
   function renderRules() {
     const active = timeline.active
     const playback = timeline.remaining > 0 && phase() !== 'finished'
@@ -215,7 +233,10 @@ export function trafficChat(options:Options) {
         byRoad.set(road,block)
         groups.append(block)
       }
-      const row=element('div',direction(target),'chat-rule')
+      const row=element('div','','chat-rule')
+      const label=element('span')
+      label.append(arrow(target),' ',direction(target))
+      row.append(label)
       const remove=action(tr('Remove ','Quitar ') + road + ' · ' + direction(target),X,()=>{
         cancel()
         feedback.textContent=''
@@ -229,8 +250,8 @@ export function trafficChat(options:Options) {
     }
     if (!active.length) groups.append(element('small',t(profiles[sim.settings.model][0]) + tr(' · Original demand',' · Demanda original')))
   }
-  function remember(message:string,reply:string) {
-    context=[...context,{message,reply}].slice(-3)
+  function remember(message:string,reply:string,mapRotation=rotation()) {
+    context=[...context,{message,reply,mapRotation}].slice(-3)
   }
   function commit(input:DemandChange[],undoing=false) {
     const running = phase()==='running' || phase()==='paused'
@@ -245,11 +266,14 @@ export function trafficChat(options:Options) {
     }
     if (undoing) undo.pop()
     else undo.push(effective.map(({targetId})=>previous.find(c=>c.targetId===targetId) ?? {targetId,percent:100}))
-    const text=effective.map(({targetId,percent})=>{
+    const row=note('')
+    const text=effective.map(({targetId,percent},index)=>{
       const target=timeline.targets.find(t=>t.targetId===targetId)!
-      return roadLabel(target.road) + ' · ' + direction(target) + ' · ' + percent + ' %'
+      const prefix=roadLabel(target.road)+' · '
+      const suffix=direction(target)+' · '+percent+' %'
+      row.append(index ? '\n' : '',prefix,arrow(target),' ',suffix)
+      return prefix+suffix
     }).join('\n')
-    const row=note(text)
     const status=element('strong')
     status.dataset.time=clock(time,true)
     status.textContent=running ? tr('Pending next step','Pendiente del siguiente paso') : tr('✓ Initial settings','✓ Ajustes iniciales')
@@ -267,6 +291,9 @@ export function trafficChat(options:Options) {
   async function submit(text:string,again=false) {
     const message=text.trim()
     if (!message || pending || draft.disabled || draft.readOnly) return
+    // A retry replays the original request, even if the viewport has rotated.
+    const mapRotation=again ? retryRotation : rotation()
+    retryRotation=mapRotation
     if (!token || Date.now() >= expires) {retry=message;fail(401);return}
     const controller=new AbortController()
     pending=controller
@@ -278,7 +305,7 @@ export function trafficChat(options:Options) {
     const {model,density,sideDemand}=sim.settings
     const req:TrafficRequest={requestId:newId(),runId,revision:timeline.revision,
       scenario:sim.scenario,model,density,sideDemand,active:timeline.active,canUndo:undo.length>0,
-      message,language:spanish?'es':'en',context}
+      mapRotation,message,language:spanish?'es':'en',context}
     try {
       const data=await post('traffic/interpret',req,token,controller.signal)
       if (pending!==controller) return
@@ -299,16 +326,17 @@ export function trafficChat(options:Options) {
         if (result.kind==='clarify') {
           const choices=element('div','','chat-choices')
           for (const target of timeline.targets) {
-            const label=roadLabel(target.road)+' · '+direction(target)
-            const choose=element('button',label)
-            choose.onclick=()=>{if (draft.readOnly) return;draft.value=label;draft.focus();syncInput()}
+            const prefix=roadLabel(target.road)+' · '
+            const choose=element('button')
+            choose.append(prefix,arrow(target),' ',direction(target))
+            choose.onclick=()=>{if (draft.readOnly) return;draft.value=prefix+direction(target);draft.focus();syncInput()}
             choices.append(choose)
           }
           row.append(choices)
           scroll()
         }
       }
-      remember(message,reply)
+      remember(message,reply,mapRotation)
     } catch(error) {
       if (controller.signal.aborted) return
       retry=message
@@ -321,6 +349,7 @@ export function trafficChat(options:Options) {
   }
 
   function update() {
+    orient()
     const current=simulation()
     const next=phase()
     const reset=current.demand!==timeline

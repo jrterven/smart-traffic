@@ -9,7 +9,7 @@ function apply(...changes:Proposal['changes']):Proposal {
   return {kind:'apply',changes,question:'',explanation:''}
 }
 
-async function setup(page:Page, respond:(input:TrafficRequest)=>Proposal|Promise<Proposal>) {
+async function setup(page:Page, respond:(input:TrafficRequest)=>Proposal|Promise<Proposal>, url=trial) {
   const requests:TrafficRequest[]=[]
   await page.route('**/v1/**',async route=>{
     const request=route.request()
@@ -28,7 +28,7 @@ async function setup(page:Page, respond:(input:TrafficRequest)=>Proposal|Promise
     const {requestId,revision,scenario,runId}=body
     await route.fulfill({headers,json:{requestId,revision,scenario,runId,result:await respond(body)}})
   })
-  await page.goto(trial)
+  await page.goto(url)
   await page.locator('#loading').waitFor({state:'detached'})
   await page.locator('#tab-chat').click()
   await page.getByPlaceholder('Código de acceso').fill('test')
@@ -42,6 +42,54 @@ async function send(page:Page,message:string) {
   await field.press('Enter')
 }
 const history = (page:Page) => page.evaluate(()=>window.smartTraffic.history() as Result[])
+
+test('compass, live arrows and direction choices follow the map while a request keeps its original orientation',async({page})=>{
+  let release!:()=>void
+  const waiting=new Promise<void>(resolve=>{release=resolve})
+  const requests=await setup(page,async req=>{
+    if (req.message==='¿Dónde?') return {kind:'clarify',question:'¿Qué sentido?',changes:[],explanation:''}
+    await waiting
+    return apply(east)
+  },'/?site=central&lang=es')
+  const points=page.locator('.compass-face text')
+  await expect(points).toHaveText(['N','E','S','O'])
+  await expect(page.locator('.chat-north')).toHaveText('N ↑')
+  await page.getByLabel('Desacoplar chat').click()
+  await send(page,'Duplica el tráfico hacia la derecha en Central')
+  await expect.poll(()=>requests.length).toBe(1)
+  expect(requests[0].mapRotation).toBe(0)
+  await page.setViewportSize({width:390,height:844})
+  await expect(points).toHaveText(['O','N','E','S'])
+  await expect(page.locator('.compass-needle')).toHaveAttribute('transform','rotate(90)')
+  await expect(page.locator('.chat-north')).toHaveText('N →')
+  release()
+  await expect(page.locator('.chat-rule')).toContainText('↓ Oriente')
+  await send(page,'¿Dónde?')
+  const choice=page.locator('.chat-choices button').first()
+  await expect(choice).toContainText('↓ Oriente')
+  expect(requests[1].mapRotation).toBe(90)
+  expect(requests[1].context[0].mapRotation).toBe(0)
+  expect(requests[1].active).toEqual([east])
+  await page.setViewportSize({width:844,height:390})
+  await expect(points).toHaveText(['N','E','S','O'])
+  await expect(page.locator('.compass-face')).toBeVisible()
+  await expect(page.locator('.chat-rule')).toContainText('→ Oriente')
+  await expect(page.locator('.chat-message:not(.chat-user)').first()).toContainText('→ Oriente')
+  await expect(choice).toContainText('→ Oriente')
+  await choice.click()
+  await expect(page.locator('textarea')).toHaveValue('Central Avenue · Oriente')
+})
+
+test('the city compass stays north-up on mobile with cameras and English labels',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/?site=constituyentes-pasteur')
+  await page.locator('#loading').waitFor({state:'detached'})
+  const face=page.getByRole('img',{name:'Compass, north up'})
+  await expect(face.locator('text')).toHaveText(['N','E','S','W'])
+  await page.locator('#cameras').click()
+  await expect(face).toBeVisible()
+  await expect(page.locator('.compass-needle')).toHaveAttribute('transform','rotate(0)')
+})
 
 test('chat applies one batch per step, replaces individual settings and saves a portable replay',async({page,browser})=>{
   const replies=[apply(east,west),apply({...east,percent:250})]

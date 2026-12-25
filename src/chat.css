@@ -25,6 +25,11 @@ aside.chat-open > :not(#traffic-chat) { display: none }
   border-bottom: 1px solid var(--edge); user-select: none;
 }
 .chat-bar strong { display: flex; align-items: center; margin: 0 auto 0 14px }
+.chat-north { color: #ff989b; font-size: 11px; font-weight: 650; white-space: nowrap; margin-left: 2px }
+@container (max-width: 310px) {
+  .chat-bar { padding-inline: 10px 6px; gap: 1px }
+  .chat-bar strong { margin-left: 9px }
+}
 .chat-bar > svg, .chat-resize { display: none }
 .floating .chat-bar { cursor: move; touch-action: none }
 .floating .chat-bar > svg { display: block; color: var(--muted) }

@@ -5,7 +5,7 @@ import { trafficModels } from '../src/sim/demand.ts'
 import { network, scenarios, type ScenarioId } from '../src/sim/network.ts'
 import { fixed, HZ } from '../src/sim/signals.ts'
 import { TrafficSimulation } from '../src/sim/simulation.ts'
-import { flowTargets, validChanges, type TrafficPlan } from '../src/sim/traffic.ts'
+import { bearings, flowTargets, headingArrow, screenCompass, screenSide, validChanges, type TrafficPlan } from '../src/sim/traffic.ts'
 import { replay, sequence, validateSequence } from '../src/sequences.ts'
 import { proposal } from '../src/trafficProtocol.ts'
 
@@ -16,6 +16,15 @@ const restore = {...east,percent:100}
 const plan:TrafficPlan = {initialDemand:[west],events:[
   {tick:1200,order:0,changes:[east]}, {tick:3600,order:1,changes:[restore]},
 ]}
+
+test('screen-relative arrows rotate clockwise while geographic bearings stay fixed',()=>{
+  assert.deepEqual(screenCompass(0),{up:'N',right:'E',down:'S',left:'W'})
+  assert.deepEqual(screenCompass(90),{up:'W',right:'N',down:'E',left:'S'})
+  assert.equal(bearings.map(b=>headingArrow(b,0)).join(''),'→↘↓↙←↖↑↗')
+  assert.equal(bearings.map(b=>headingArrow(b,90)).join(''),'↓↙←↖↑↗→↘')
+  assert.equal(screenSide('NW',90),'up-right')
+  assert.equal(screenSide('SE',90),'down-left')
+})
 
 test('each source belongs to one real direction, including T junctions and one way roads',()=>{
   let total=0
