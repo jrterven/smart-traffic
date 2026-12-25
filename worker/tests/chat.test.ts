@@ -70,6 +70,20 @@ test('equivalent entry aliases produce one edit',async()=>{
   const {result}=await response.json() as {result:{changes:unknown[]}}
   expect(result.changes).toEqual([{targetId:'avenue:1',percent:145}])
 })
+test('a missing or inconsistent cross street blocks the entire corridor edit',async()=>{
+  const jwt=await token()
+  const changes=['Central Avenue · → hacia este / oriente (E)','Cross street J2 · ↓ hacia sur (S)']
+    .map(entry=>({entry,percent:200}))
+  for (const crossScope of ['unspecified','none','J1','J2']) {
+    const args={crossScope,decision:{kind:'apply',changes}}
+    const item={...output(call),arguments:JSON.stringify(args)}
+    vi.stubGlobal('fetch',async()=>Response.json({status:'completed',output:[item]}))
+    const response=await post({...payload,scenario:'central'},jwt)
+    const {result}=await response.json() as {result:{kind:string,changes:unknown[]}}
+    expect(result.kind).toBe(crossScope==='J2'?'apply':'clarify')
+    expect(result.changes).toHaveLength(crossScope==='J2'?2:0)
+  }
+})
 test('rejects duplicates, invalid batches, cancellations and provider failures',async()=>{
   const jwt = await token()
   for (const items of [[],[output({kind:'undo'})],[output({...call,kind:'answer',explanation:'Extra edits'})],
