@@ -8,6 +8,8 @@ import { scheduledPhases, sitePlans } from './sim/phases.ts'
 import type { SiteId } from './sim/queretaro.ts'
 import { t, spanish } from './locale.ts'
 import { presetURL } from './preset.ts'
+import { exportJSON } from './library.ts'
+import { sequence, type Replay } from './sequences.ts'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const dialog = get<HTMLDialogElement>('analytics')
@@ -51,7 +53,8 @@ export function download(name: string, contents: string) {
 function label(run: Result) {
   const s = run.settings
   return [scenarios[run.scenario].name, policyLabel(run), t(profiles[s.model][0]), s.density + '%',
-    t('Seed') + ' ' + run.settings.seed, clock(run.metrics.time, true)].join(' · ')
+    t('Seed') + ' ' + run.settings.seed, clock(run.metrics.time, true),
+    run.traffic ? t('Dynamic') : ''].filter(Boolean).join(' · ')
 }
 
 function element(tag: string, text = '') {
@@ -102,11 +105,14 @@ function render(run: Result) {
     (entry.policy === 'wait' || entry.policy === 'custom' ? t('Plan') + ' · ' : '') + times(entry,true) +
     (site ? ' · ' + t('Flashing green') + ' ' + entry.settings.flashingGreen + ' s' : '')
   const replay = get<HTMLAnchorElement>('replay')
-  replay.hidden = legacy || !!run.customName || !shown || m.time > 86400
+  replay.hidden = legacy || !!run.traffic || !!run.customName || !shown || m.time > 86400
+  get('reuse').querySelector('span')!.textContent = t(run.traffic ? 'Replay sequence' : 'Use settings')
+  get('save-sequence').hidden = get('export-sequence').hidden = legacy || !shown || m.time > 86400
   if (!replay.hidden) replay.href = presetURL(new URL(location.href), run.scenario, s, run.policy, m.time).href
   get('summary').textContent = [t(profiles[s.model][0]), t('Seed') + ' ' + s.seed,
     t('Density') + ' ' + s.density + '%', clock(m.time, true), policyLabel(run),
-    run.stopped ? t('Stopped manually') : '', legacy ? t('Previous simulation version') : ''].filter(Boolean).join(' · ')
+    run.stopped ? t('Stopped manually') : '', legacy ? t('Previous simulation version') : '',
+    run.traffic ? t('Dynamic') + ' · ' + run.traffic.events.length + (spanish ? ' cambios' : ' changes') : ''].filter(Boolean).join(' · ')
   get('headline').replaceChildren(...[
     [t('Vehicles passed'), m.passed], m.byRoad.length > 2 ? [t('Crossings'), m.crossings] : [t('Completed trips'), m.completed],
     [t('Offered arrivals'), m.offered], [t('Blocked arrivals'), m.blocked],
@@ -204,7 +210,8 @@ function setBusy(value: boolean) {
 }
 
 export function resultsPanel(options: {
-  current: () => Result
+  current: (stopped?:boolean, includeTraffic?:boolean) => Result
+  library: (run?:Result) => void
   locked: () => boolean
   reuse: (run: Result) => void
   custom: () => CustomPolicy | undefined
@@ -222,7 +229,7 @@ export function resultsPanel(options: {
     dialog.scrollTop = 0
   }
 
-  async function compareAll(source: Result, seconds: number) {
+  async function compareAll(source: Pick<Result,'scenario'|'settings'|'policy'|'traffic'>, seconds: number) {
     batch?.abort()
     const request = new AbortController()
     batch = request
@@ -252,6 +259,13 @@ export function resultsPanel(options: {
     setBusy(false)
   })
   get('cancel').onclick = () => dialog.close()
+  get('sequences').onclick = () => options.library()
+  get('save-sequence').onclick = () => { if (shown) options.library(shown) }
+  get('export-sequence').onclick = () => {
+    if (!shown) return
+    try { exportJSON(sequence(shown,scenarios[shown.scenario].name)) }
+    catch { options.library(shown) }
+  }
   history.onchange = () => {
     reference.value = ''
     select(saved[Number(history.value)])
@@ -268,9 +282,11 @@ export function resultsPanel(options: {
   get('results').onclick = () => open(options.locked() ? undefined : saved[0])
   get('stats').onclick = () => open()
   return {
+    playSequence() { dialog.close() },
+    compareSequence(run:Replay) { if (!busy && !options.locked()) void compareAll(run,run.seconds) },
     clear() { latest = undefined },
     live() {
-      if (dialog.open && !busy && !shown) render(options.current())
+      if (dialog.open && !busy && !shown) render(options.current(false,false))
     },
     finish(run: Result) {
       latest = run

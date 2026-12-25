@@ -24,18 +24,18 @@ async function runWorker(trial: Trial, signal: AbortSignal, report: Report) {
   }
 }
 
-export async function runComparison(source: Result, seconds: number, registered: CustomPolicy | undefined,
+export async function runComparison(source: Pick<Result,'scenario'|'traffic'|'settings'>, seconds: number, registered: CustomPolicy | undefined,
     signal: AbortSignal, report: Report) {
-  const {scenario, settings} = source
+  const {scenario, settings, traffic} = source
   const all = availablePolicies(scenario)
   const policies = all.filter(p => !registered || p !== 'custom')
-  const runs = await runWorker({scenario,settings,seconds,policies},signal,
+  const runs = await runWorker({scenario,settings,seconds,policies,traffic},signal,
     progress => report(progress * policies.length / all.length))
   if (!registered) return runs
 
   // Registered functions can close over page state and cannot be cloned into
   // a worker. Only this one policy runs cooperatively on the page.
-  const job = compare(scenario,settings,seconds,registered,['custom'])
+  const job = compare(scenario,settings,seconds,registered,['custom'],traffic)
   for (;;) {
     await new Promise(done => setTimeout(done,0))
     signal.throwIfAborted()

@@ -1,13 +1,13 @@
 import { compare, type Policy, type Result } from './sim/backtest.ts'
 
-export type Trial = Pick<Result,'scenario' | 'settings'> & {seconds: number, policies: Policy[]}
+export type Trial = Pick<Result,'scenario' | 'settings' | 'traffic'> & {seconds: number, policies: Policy[]}
 export type Update = {progress: number} | {runs: Result[]}
 
 // One worker per comparison. Closing the results dialog terminates it even
 // during a mesh projection, without committing any partial history.
 self.onmessage = ({data}: MessageEvent<Trial>) => {
   const {scenario, settings, seconds, policies} = data
-  const job = compare(scenario,settings,seconds,undefined,policies)
+  const job = compare(scenario,settings,seconds,undefined,policies,data.traffic)
   let last = -Infinity
   for (;;) {
     const step = job.next()

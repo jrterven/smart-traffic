@@ -1,6 +1,11 @@
 // English is the source language. The locale travels with the shared scenario URL.
 export const spanish = new URLSearchParams(location.search).get('lang') === 'es'
 const messages: Record<string, string> = {
+  'My sequences': 'Mis secuencias',
+  'Save sequence': 'Guardar secuencia',
+  'Replay sequence': 'Repetir secuencia',
+  'Export JSON': 'Exportar JSON',
+  'Dynamic': 'Dinámica',
   'Ready': 'Listo',
   '3D fleet': 'Flota 3D',
   'The Cybertruck keeps its stainless steel finish in the viewer and in traffic.':

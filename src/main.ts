@@ -27,6 +27,10 @@ import { cameraDetections } from './render/detections.ts'
 import { CameraPanel } from './cameraPanel.ts'
 import { simulatorHelp } from './help.ts'
 import { fleetViewer } from './fleetViewer.ts'
+import { trafficChat } from './chat.ts'
+import { sequenceLibrary } from './library.ts'
+import type { Replay } from './sequences.ts'
+import type { TrafficPlan } from './sim/traffic.ts'
 
 const icons = { Activity, ArrowUpRight, BookOpen, ChevronLeft, Keyboard, Car, CarFront, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, Clock3, CodeXml,
   Cctv, Dices, Infinity: InfinityIcon, LayoutGrid, Link2, Route, Square,
@@ -315,9 +319,10 @@ on('#expand', expand)
 const settings = get<HTMLDialogElement>('#settings')
 const panel = resultsPanel({
   current: currentResult, locked, reuse: run => void reuse(run), custom: () => userPolicy, notify: toast,
+  library: run => void openLibrary(run),
 })
 on('#vehicles', () => settings.showModal())
-const help = simulatorHelp(closeMenus)
+const help = simulatorHelp(() => { closeMenus(); chat.showControls() })
 on('#camera-help', () => {
   closeMenus()
   get('#guide-minimum').textContent = MIN_GREEN + ' s'
@@ -342,8 +347,22 @@ document.querySelectorAll<HTMLDialogElement>('dialog:not(#tour)').forEach(dialog
 })
 on('#apply', () => settings.close())
 
+const openLibrary = sequenceLibrary({
+  locked, custom: () => userPolicy?.name ?? '',
+  start: run => { panel.playSequence(); void reuse(run) },
+  compare: run => panel.compareSequence(run),
+})
+const chat = trafficChat({
+  simulation: () => sim, phase: () => phase, library: () => void openLibrary(),
+  apply(changes) {
+    const effective = sim.demand.queue(changes)
+    if (effective.length && !locked()) resetTrial()
+    return effective
+  },
+})
+
 function locked() { return phase === 'running' || phase === 'paused' }
-function currentResult(stopped = false) { return result(sim, policy, stopped, userPolicy?.name) }
+function currentResult(stopped = false, includeTraffic = true) { return result(sim, policy, stopped, userPolicy?.name, includeTraffic) }
 
 function setPhase(next: Phase) {
   phase = next
@@ -419,7 +438,7 @@ function fresh(config: Partial<Settings>, image?: HTMLImageElement) {
   resetTrial(false)
 }
 
-async function reuse(run: Result) {
+async function reuse(run: Result | Replay) {
   const version = ++request
   try {
     const image = scenarios[run.scenario].site ? await loadPhoto(run.scenario) : undefined
@@ -430,8 +449,9 @@ async function reuse(run: Result) {
       toast('Custom controller unavailable. Loaded traffic with fixed time.')
     }
     road = run.scenario
-    configureDuration(run.metrics.time)
+    configureDuration('seconds' in run ? run.seconds : run.metrics.time)
     fresh(run.settings, image)
+    if (run.traffic || 'seconds' in run) begin(false,run.traffic)
     document.body.classList.remove('show-panel')
   } catch (error) {
     console.error(error)
@@ -441,6 +461,7 @@ async function reuse(run: Result) {
 
 function validInputs() {
   if (!seed.validity.valid || (!manual && !duration.validity.valid)) {
+    chat.showControls()
     document.body.classList.remove('expanded', 'hide-panel')
     if (innerWidth <= 970 || cameras.open) document.body.classList.add('show-panel')
     const bad = seed.validity.valid ? duration : seed
@@ -490,7 +511,7 @@ on('#compare', () => {
 
 function sample() {
   if (sim.ticks === lastSample) return
-  const {header, line} = csvRow(currentResult(), sim.observe())
+  const {header, line} = csvRow(currentResult(false,false), sim.observe())
   if (!records.length) records.push(header)
   records.push(line)
   lastSample = sim.ticks
@@ -499,19 +520,20 @@ function sample() {
 on('#download', () => {
   const data = records.slice()
   if (sim.ticks !== lastSample) {
-    const {header, line} = csvRow(currentResult(), sim.observe())
+    const {header, line} = csvRow(currentResult(false,false), sim.observe())
     if (!data.length) data.push(header)
     data.push(line)
   }
   download([road, sim.settings.model, sim.settings.seed, policy, 'timeline'].join('-'), data.join('\r\n'))
 })
 
-function begin(paused = false) {
+function begin(paused = false, traffic?:TrafficPlan) {
   if (locked() || !validInputs()) return false
   ++request
   closeMenus()
   endTick = manual ? Infinity : durationTicks(lastDuration)
-  resetTrial()
+  if (traffic) sim.reset(sim.settings.seed,48,traffic)
+  resetTrial(!traffic)
   try {
     if (policy === 'custom') userPolicy?.reset?.()
   } catch (error) {
@@ -528,6 +550,7 @@ function finish(stopped: boolean) {
   if (!locked()) return
   if (sim.ticks === 0) { resetTrial(); return }
   sample()
+  if (sim.demand.remaining) sim.demand.continueLive()
   setPhase('finished')
   panel.finish(currentResult(stopped))
 }
@@ -568,6 +591,7 @@ const shortcuts: Record<string, () => void> = {
 }
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return
+  if ((event.target as Element).closest('#traffic-chat,textarea,[contenteditable]')) return
   const key = event.key.toLowerCase()
   if (key === 'escape') {
     if (document.querySelector('[data-menu][aria-expanded=true]')) closeMenus()
@@ -585,6 +609,7 @@ document.addEventListener('keydown', event => {
 })
 
 function readout() {
+  chat.update()
   const m = sim.metrics()
   get('#active').textContent = String(m.active)
   get('#speed').textContent = m.meanSpeed.toFixed(1)

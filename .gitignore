@@ -5,3 +5,9 @@ output/
 .DS_Store
 *.local
 *.log
+.env
+.env.*
+.dev.vars*
+.wrangler/
+.cloudflare/
+.cf/

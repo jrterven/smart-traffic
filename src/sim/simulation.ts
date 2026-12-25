@@ -6,6 +6,7 @@ import { scheduledPhases, serves } from './phases.ts'
 import { randomStream } from './random.ts'
 import { arrivalGap, demandMultiplier, trafficModels } from './demand.ts'
 import type { TrafficModel } from './demand.ts'
+import { DemandTimeline, type TrafficPlan } from './traffic.ts'
 
 export interface Settings extends Timings {
   density: number
@@ -148,22 +149,24 @@ export class TrafficSimulation {
   private demandHash = 0
   private serial = 0
   private sources: Source[] = []
+  demand!: DemandTimeline
   private groups: Vehicle[][] = []
 
-  constructor(id: ScenarioId = 'central', settings: Partial<Settings> = {}, controller: ControllerSource = fixed) {
+  constructor(id: ScenarioId = 'central', settings: Partial<Settings> = {}, controller: ControllerSource = fixed,
+      plan?: TrafficPlan) {
     this.scenario = id
     this.network = network(id)
     this.baseline = defaultsFor(id)
     this.settings = { ...this.baseline, ...settings }
     this.controller = controller
-    this.reset()
+    this.reset(this.settings.seed, 48, plan)
   }
 
   get time() { return this.tick / HZ }
   get ticks() { return this.tick }
 
   // Warm up with the same fixed plan for every policy. Trial metrics start at t=0.
-  reset(seed = this.settings.seed, warmup = 48) {
+  reset(seed = this.settings.seed, warmup = 48, plan?: TrafficPlan) {
     const {flashingGreen} = this.settings
     if (!Number.isInteger(flashingGreen) || flashingGreen < 0 || flashingGreen > MIN_GREEN) {
       throw new RangeError('Flashing green must be an integer from 0 to ' + MIN_GREEN)
@@ -171,6 +174,7 @@ export class TrafficSimulation {
     if (!this.network.scenario.site) this.settings.flashingGreen = 0
     if (!Number.isFinite(warmup) || !Number.isInteger(seed)) throw new RangeError('Invalid warmup or seed')
     if (!trafficModels.includes(this.settings.model)) throw new RangeError('Unknown traffic model')
+    this.demand = new DemandTimeline(this.network, plan ?? {initialDemand: this.demand?.active ?? [], events: []})
     this.settings.seed = seed
     this.tick = -Math.round(Math.max(0, warmup) * HZ)
     this.serial = 0
@@ -302,6 +306,7 @@ export class TrafficSimulation {
     for (const group of this.groups) group.length = 0
     for (const v of this.vehicles) this.groups[v.lane.id].push(v)
     for (const group of this.groups) group.sort((a, b) => b.position - a.position)
+    if (this.tick >= 0) this.demand.step(this.tick)
     for (const source of this.sources) this.spawn(source)
 
     // Leaders move first. The group lists remain stable even during lane transfers.
@@ -339,7 +344,7 @@ export class TrafficSimulation {
   private spawn(source: Source) {
     const { lane, random } = source
     const { density, sideDemand, model } = this.settings
-    const rate = density * 11.5 * (lane.axis === 'cross' ? sideDemand / 100 : 1)
+    const rate = density * 11.5 * (lane.axis === 'cross' ? sideDemand / 100 : 1) * this.demand.factors[lane.id]
     if (rate <= 0 || !Number.isFinite(rate)) return
     source.countdown -= rate * demandMultiplier(model, lane, this.time) * DT / 3600
     while (source.countdown <= 0) {
