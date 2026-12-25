@@ -9,7 +9,7 @@ const between = (n: number, max: number) => Number.isSafeInteger(n) && n >= 0 &&
 // Give the model the actual road and bearing instead of the engine's internal
 // signed lane directions. The same sign means different things on each axis.
 function entryName({road,from,toward,mustTurn}: FlowTarget) {
-  return road + ' · ' + headingArrow(toward) + ' ' + (mustTurn ? 'from '+from : toward)
+  return road + ' · from ' + from + ' · ' + headingArrow(toward) + ' ' + (mustTurn ? 'turn only' : 'to '+toward)
 }
 
 export function readInput(input: TrafficRequest) {
@@ -43,7 +43,7 @@ Choose exactly one outcome:
 - apply only when ALL requested changes are clear and actionable. Return one final absolute percentage per addressed entry. Never claim execution.
 
 Location and context:
-entries contains all real incoming directions. from is origin and toward is destination (E oriente/derecha, W poniente/izquierda, N norte/arriba, S sur/abajo). mustTurn approaches from its origin and cannot go straight. Do not infer an unavailable direction from its opposite.
+entries contains all real incoming directions. from is origin and toward is destination (E oriente/derecha, W poniente/izquierda, N norte/arriba, S sur/abajo). The location of an entrance or access is the side vehicles arrive FROM. An arrow or a direction of travel describes where they are headed TO. Check each requested origin and destination independently, especially on diagonal roads. mustTurn approaches from its origin and cannot go straight. Do not infer an unavailable direction from its opposite.
 An unqualified named road covers its available directions. If the user explicitly requires a missing direction, clarify. A specific exception overrides a broader rule. Respect exclusions. A general change to the whole scene requires global scope. When the location is missing and recent context does not identify it, ask which road or whether they mean all traffic.
 Use recent exchanges to resolve references and complete pending requests after clarification. A new independent instruction replaces an unresolved request. The current values in entries always take precedence over history.
 
