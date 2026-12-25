@@ -1,6 +1,14 @@
 # Simulación guiada por chat
 
-En **Controles**, selecciona el modelo y la semilla. Abre **Chat** en la misma columna. En un teléfono o en las cámaras también puedes usar el botón de conversación sobre el mapa. El código de acceso habilita las consultas de texto durante una hora. Para enviar, presiona Enter. Mayús + Enter agrega un renglón.
+En **Controles**, selecciona el modelo y la semilla. Abre **Chat** en la misma columna. En un teléfono o en las cámaras también puedes usar el botón de conversación sobre el mapa. El código de acceso habilita el chat y el dictado durante una hora. Para enviar, pulsa la flecha o presiona Enter. Mayús + Enter agrega un renglón.
+
+## Dictado en vivo
+
+Pulsa el micrófono y permite su uso en el navegador. Cuando veas **Escuchando**, dicta en el idioma de la interfaz. El texto aparece al final del borrador y puede corregirse mientras hablas. **Pausar** libera el micrófono. **Reanudar** abre otra conexión y continúa el mismo mensaje.
+
+Pulsa el cuadrado **Detener dictado** para revisar o editar el texto. Si prefieres enviarlo de inmediato, pulsa la flecha durante el dictado. El chat espera la transcripción final antes de interpretar la orden. Si la conexión se interrumpe, revisa el borrador. Minimizar el chat u ocultar la pestaña detiene el micrófono. Cada dictado admite dos minutos de voz y el mensaje completo admite 1,200 caracteres.
+
+Usa HTTPS o localhost con un navegador compatible con AudioWorklet. El navegador solicita al Worker un [token de un solo uso](https://elevenlabs.io/docs/api-reference/tokens/create) y transmite el audio mono de 16 kHz por una conexión directa a [ElevenLabs Scribe V2 Realtime](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime). Para ayudar a reconocer nombres y cantidades, el primer fragmento incluye el tema y el nombre de la avenida principal del escenario. El simulador no guarda audio en la biblioteca ni lo envía al Worker o a OpenAI. Puedes seguir escribiendo si no das permiso al micrófono.
 
 ## Prueba con Hora pico
 
@@ -46,6 +54,7 @@ Guarda por separado los [secretos del Worker](https://developers.cloudflare.com/
 - `ACCESS_CODE` es el código aleatorio compartido solo con usuarios autorizados.
 - `SESSION_SECRET` es un secreto aleatorio de al menos 32 bytes para firmar sesiones.
 - `OPENAI_API_KEY` es la clave del proyecto de OpenAI. Limita su presupuesto y permisos desde el proveedor.
+- `ELEVEN_LABS_API_KEY` permite emitir tokens para `realtime_scribe`. Si no está configurada, el chat de texto sigue disponible. El inicio y la reanudación cuentan para el límite independiente de 12 tokens por sesión y 50 en conjunto por minuto y ubicación. El dictado consume la cuota de la cuenta de ElevenLabs.
 
 Para revocar las sesiones cambia el código o el secreto de firma en la configuración del Worker y despliega la revisión. Si debes suspender el servicio, retira la clave del Worker o deshabilita el endpoint en el sitio y recompila. La reproducción local sigue funcionando. Para volver a la versión anterior, usa el historial de despliegues del Worker y verifica de nuevo los secretos y el origen.
 

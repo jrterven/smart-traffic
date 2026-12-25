@@ -104,3 +104,30 @@ test('rejects duplicates, invalid batches, cancellations and provider failures',
   expect((await post(payload,jwt)).status).toBe(502)
   expect((await post(payload,jwt,env,origin,AbortSignal.abort())).status).toBe(504)
 })
+
+test('only a valid chat session can request single-use Scribe access, with separate quotas',async()=>{
+  const fetch=vi.fn(async (_url:string,_options:RequestInit)=>Response.json({token:'temporary',other:'private'}))
+  vi.stubGlobal('fetch',fetch)
+  const blocked={limit:async()=>({success:false})}
+  const voice={...env,ELEVEN_LABS_API_KEY:'test-voice',DICTATION:ok,DICTATION_TOTAL:ok,MESSAGES:blocked} as Env
+  const request=(jwt:string,bindings=voice)=>worker.fetch(new Request('https://api.test/v1/traffic/dictation-token',{
+    method:'POST',headers:{origin,'Content-Type':'application/json',Authorization:'Bearer '+jwt},body:'{}',
+  }),bindings)
+  const jwt=await token()
+  expect((await request('invalid')).status).toBe(401)
+  expect((await request(jwt,{...voice,ELEVEN_LABS_API_KEY:''})).status).toBe(503)
+  expect((await request(jwt,{...voice,DICTATION:blocked})).status).toBe(429)
+  expect((await request(jwt,{...voice,DICTATION_TOTAL:blocked})).status).toBe(429)
+  expect(fetch).not.toHaveBeenCalled()
+  const result=await request(jwt)
+  expect(result.headers.get('Cache-Control')).toBe('no-store')
+  expect(await result.json()).toEqual({token:'temporary'})
+  expect(fetch).toHaveBeenCalledWith('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',
+    expect.objectContaining({method:'POST',headers:{'xi-api-key':'test-voice'},redirect:'manual'}))
+  for (const status of [200,403,429]) {
+    fetch.mockResolvedValueOnce(Response.json({error:'private'},{status}))
+    const failure=await request(jwt)
+    expect(failure.status).toBe(status===429 ? 429 : 502)
+    expect(await failure.text()).not.toContain('private')
+  }
+})

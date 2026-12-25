@@ -16,9 +16,11 @@ export default defineConfig(ctx => {
       ACCESS_CODE: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
       OPENAI_API_KEY: bindings.secret(),
+      ELEVEN_LABS_API_KEY: bindings.secret(),
       ALLOWED_ORIGINS: bindings.text(production ? 'https://jrterven.github.io' :
         'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5187,https://jrterven.github.io'),
       LOGIN: limit(1, 6), MESSAGES: limit(2, 12), TOTAL: limit(3, 50),
+      DICTATION: limit(4, 12), DICTATION_TOTAL: limit(5, 50),
     },
   }}
 })

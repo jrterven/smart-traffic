@@ -1,4 +1,4 @@
-import { expect, test, type Page } from 'playwright/test'
+import { expect, test, type Page, type WebSocketRoute } from 'playwright/test'
 import type { Result } from '../../src/sim/backtest.ts'
 import type { Proposal, TrafficRequest } from '../../src/trafficProtocol.ts'
 
@@ -16,6 +16,11 @@ async function setup(page:Page, respond:(input:TrafficRequest)=>Proposal|Promise
     const headers={'Access-Control-Allow-Origin':'*'}
     if (request.url().endsWith('session')) {
       await route.fulfill({headers,json:{token:'fake',expires:Date.now()/1000+500}})
+      return
+    }
+    if (request.url().endsWith('/dictation-token')) {
+      expect(request.headers().authorization).toBe('Bearer fake')
+      await route.fulfill({headers,json:{token:'one-use'}})
       return
     }
     const body:TrafficRequest=request.postDataJSON()
@@ -189,4 +194,153 @@ test('desktop and mobile chat movement, sizing, keyboard, minimize and dock pres
   await page.locator('#step').click()
   expect(await page.evaluate(()=>window.smartTraffic.metrics().time)).toBe(1)
   expect(requests).toHaveLength(1)
+})
+
+// Exercise the real microphone processing path with a silent MediaStream.
+// Only Scribe and the chat API are mocked so CI needs no secrets or device.
+async function voiceSetup(page:Page) {
+  await page.addInitScript(()=>{
+    navigator.mediaDevices.getUserMedia=async()=>{
+      const context=new AudioContext()
+      const sink=context.createMediaStreamDestination()
+      const [track]=sink.stream.getAudioTracks()
+      document.body.dataset.mic='live'
+      const stop=track.stop.bind(track)
+      track.stop=()=>{
+        stop()
+        document.body.dataset.mic=track.readyState
+        void context.close()
+      }
+      await context.resume()
+      return sink.stream
+    }
+  })
+  let socket:WebSocketRoute
+  let commits=0
+  let connections=0
+  let frames=0
+  const emit=(text:string,final=false)=>socket.send(JSON.stringify({
+    message_type:final?'committed_transcript':'partial_transcript',text,
+  }))
+  await page.routeWebSocket('wss://api.elevenlabs.io/**',ws=>{
+    socket=ws
+    const params=new URL(ws.url()).searchParams
+    expect(params.get('token')).toBe('one-use')
+    expect(params.get('model_id')).toBe('scribe_v2_realtime')
+    expect(params.get('language_code')).toBe('es')
+    connections++
+    let first=true
+    ws.onMessage(message=>{
+      const chunk=JSON.parse(String(message))
+      expect(chunk.message_type).toBe('input_audio_chunk')
+      expect(chunk.sample_rate).toBe(16000)
+      if (chunk.commit) {commits++;return}
+      if (first) expect(chunk.previous_text).toContain('Constituyentes')
+      else expect(chunk.previous_text).toBeUndefined()
+      first=false
+      frames++
+    })
+    ws.send(JSON.stringify({message_type:'session_started'}))
+  })
+  const requests=await setup(page,()=>apply(east))
+  const click=(name:string)=>page.getByRole('button',{name,exact:true}).click()
+  const start=async(name='Iniciar dictado')=>{
+    const previous=frames
+    await click(name)
+    await expect.poll(()=>frames).toBeGreaterThan(previous)
+  }
+  const stopped=async(n:number)=>{
+    await expect(page.locator('body')).toHaveAttribute('data-mic','ended')
+    await expect.poll(()=>commits).toBe(n)
+  }
+  return {requests,click,start,stopped,emit,field:page.locator('#traffic-chat textarea'),
+    connections:()=>connections,disconnect:()=>socket.close()}
+}
+
+test('live dictation revises partials, releases the microphone on pause, and stops for review',async({page})=>{
+  const v=await voiceSetup(page)
+  await v.field.fill('En Constituyentes')
+  await v.start()
+  v.emit('dupli')
+  await expect(v.field).toHaveValue('En Constituyentes dupli')
+  v.emit('duplica el tráfico')
+  await expect(v.field).toHaveValue('En Constituyentes duplica el tráfico')
+  await v.click('Pausar dictado')
+  await v.stopped(1)
+  v.emit('duplica las llegadas',true)
+  await expect(v.field).toHaveValue('En Constituyentes duplica las llegadas')
+  await v.start('Reanudar dictado')
+  expect(v.connections()).toBe(2)
+  v.emit('hacia el')
+  await expect(v.field).toHaveValue('En Constituyentes duplica las llegadas hacia el')
+  await v.click('Detener dictado')
+  await v.stopped(2)
+  v.emit('hacia el oriente.',true)
+  await expect(v.field).toBeEditable()
+  await expect(v.field).toHaveValue('En Constituyentes duplica las llegadas hacia el oriente.')
+  expect(v.requests).toHaveLength(0)
+  await v.click('Enviar')
+  await expect(page.locator('.chat-rule')).toHaveCount(1)
+  expect(v.requests[0].message).toBe('En Constituyentes duplica las llegadas hacia el oriente.')
+})
+
+test('sending by voice waits for the final wording and never sends an interrupted partial',async({page})=>{
+  const v=await voiceSetup(page)
+  await v.start()
+  v.emit('al poniente')
+  await expect(v.field).toHaveValue('al poniente')
+  await v.click('Enviar')
+  await v.stopped(1)
+  expect(v.requests).toHaveLength(0)
+  await v.disconnect()
+  await expect(v.field).toBeEditable()
+  await expect(v.field).toHaveValue('al poniente')
+  expect(v.requests).toHaveLength(0)
+  await v.field.fill('')
+  await v.start()
+  v.emit('Duplica')
+  await expect(v.field).toHaveValue('Duplica')
+  await v.click('Enviar')
+  await v.stopped(2)
+  v.emit('Duplica al oriente.',true)
+  await expect(page.locator('.chat-rule')).toHaveCount(1)
+  expect(v.requests.map(r=>r.message)).toEqual(['Duplica al oriente.'])
+})
+
+test('minimizing closes capture, and denying microphone access leaves typing available',async({page})=>{
+  const v=await voiceSetup(page)
+  await v.start()
+  await v.click('Minimizar chat')
+  await v.stopped(1)
+  v.emit('Constituyentes',true)
+  await v.click('Abrir chat')
+  await expect(v.field).toBeEditable()
+  await page.evaluate(()=>{
+    navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError')}
+  })
+  await v.click('Iniciar dictado')
+  await expect(page.locator('.chat-feedback')).toContainText('Permite el acceso al micrófono')
+  await expect(v.field).toHaveValue('Constituyentes')
+  await v.field.fill('Duplica al oriente')
+  await v.field.press('Enter')
+  await expect(page.locator('.chat-rule')).toHaveCount(1)
+  expect(v.connections()).toBe(1)
+})
+
+test('canceling a pending microphone prompt releases a late permission grant',async({page})=>{
+  const v=await voiceSetup(page)
+  await page.evaluate(()=>{
+    const original=navigator.mediaDevices.getUserMedia
+    navigator.mediaDevices.getUserMedia=async options=>{
+      await new Promise<void>(resolve=>window.addEventListener('grant-mic',()=>resolve(),{once:true}))
+      return original(options)
+    }
+  })
+  await v.click('Iniciar dictado')
+  await v.click('Detener dictado')
+  await expect(v.field).toBeEditable()
+  await page.evaluate(()=>window.dispatchEvent(new Event('grant-mic')))
+  await expect(page.locator('body')).toHaveAttribute('data-mic','ended')
+  expect(v.connections()).toBe(0)
+  expect(v.requests).toHaveLength(0)
 })
