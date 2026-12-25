@@ -22,8 +22,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm ci
+        working-directory: worker
+      - run: npm run check && npm test && npm run build
+        working-directory: worker
       - run: npm test
       - run: npm run build
+        env:
+          VITE_CHAT_API: ${{ vars.SMART_TRAFFIC_CHAT_API || 'https://smart-traffic-chat.ilovevideo-cdn.workers.dev' }}
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:visual
       - uses: actions/upload-artifact@v4

@@ -62,12 +62,18 @@ For cars, SUVs, vans and trucks, the seeded paint value determines the model and
 
 WebGL 2 renders wheel motion, steering, reflections, shadows and lights. If WebGL 2 is unavailable, a software renderer draws the meshes with simpler shading. Losing or recovering the graphics context refreshes the map, feeds and vehicle viewer even while paused.
 
+## Change traffic while a trial runs
+
+Choose a model, start a trial and open **Chat** next to **Controls**. Enter the access code and describe the change in your own words. At Constituyentes × Luis Pasteur, try “Double eastbound arrivals on Constituyentes and stop new cars coming back.” The panel shows each direction. A follow-up replaces that direction's setting. The × returns it to the current model's original rate. Zero stops new arrivals while cars on the road continue.
+
+Use **Results → Save sequence** to keep the timing of the changes, including removals. **My sequences** lets you import, export, replay and compare runs locally without an access code. Review the [chat setup, limits and sequence format](docs/traffic-chat.md) for details.
+
 ## Backtest a controller
 
 1. Open the [five-minute test at Constituyentes and Luis Pasteur](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35&flashingGreen=0). It uses Poisson arrivals, seed 42 and 35% demand with flashing disabled to reproduce the original example.
 2. Click **Start** to watch it. Pause, step one simulated second or speed up to **20×**. A timed run ends automatically. Choose **∞** for an open-ended run. **Stop** saves the exact elapsed interval in either mode.
 3. Click **Compare** in the controls or in a saved result to test every applicable controller against the same arrivals without waiting for playback. A manually stopped test uses its actual elapsed time.
-4. Select a row in **Results** for road counts and run details. **Use settings** restores a run for editing. **Replay link** opens the same configuration, including the elapsed duration, for a bundled controller.
+4. Select a row in **Results** for road counts and run details. **Use settings** restores a static run for editing. **Replay link** opens the same static configuration, including the elapsed duration, for a bundled controller. Dynamic runs have **Replay sequence** and **Export JSON**.
 5. **Export CSV** saves the comparison. **Time series** exports the current visual run, including its final partial second. The last 50 summaries stay in local browser storage when available.
 
 [![Comparison of vehicle counts by street, blocked arrivals and stopped time](docs/backtest.webp)](https://jrterven.github.io/smart-traffic/?site=constituyentes-pasteur&model=poisson&seed=42&seconds=300&density=35&flashingGreen=0)

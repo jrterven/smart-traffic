@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/src/cameras.css">
     <link rel="stylesheet" href="/src/fleet.css">
     <link rel="stylesheet" href="/src/help.css">
+    <link rel="stylesheet" href="/src/chat.css">
     <title>Smart Traffic — Intersection Simulator</title>
   </head>
   <body>
@@ -115,7 +116,8 @@
       <button id="scrim" aria-label="Close controls"></button>
       <aside>
         <div class="panel-title">
-          <h2>Controls</h2>
+          <button id="tab-controls" aria-pressed="true">Controls</button>
+          <button id="tab-chat" aria-pressed="false">Chat</button>
           <button id="reset" title="Restore defaults"><i data-icon="RotateCcw"></i> Reset</button>
           <button id="close-controls" class="icon-button" aria-label="Close controls"><i data-icon="X"></i></button>
         </div>
@@ -310,6 +312,11 @@
       <div id="analysis">
         <div class="history-label"><label for="history">Run history</label><a id="replay" target="_blank" rel="noopener"><i data-icon="Link2"></i>Replay link</a></div>
         <select id="history"></select>
+        <div class="sequence-actions">
+          <button id="sequences">My sequences</button>
+          <button id="save-sequence">Save sequence</button>
+          <button id="export-sequence">Export JSON</button>
+        </div>
         <p id="summary"></p>
         <div id="headline"></div>
         <section id="comparison" hidden>
@@ -335,7 +342,7 @@
           <p>Speed and accumulated wait are averages over vehicles currently in the network. Stopped vehicles travel below 0.5 m/s.</p>
         </details>
         <div class="dialog-buttons">
-          <button id="reuse" class="action"><i data-icon="RotateCcw"></i>Use settings</button>
+          <button id="reuse" class="action"><i data-icon="RotateCcw"></i><span>Use settings</span></button>
           <button id="download" class="action"><i data-icon="Download"></i>Time series</button>
           <button id="export" class="action"><i data-icon="Download"></i>Export CSV</button>
           <button id="batch" class="action primary"><i data-icon="ChartColumn"></i>Compare</button>

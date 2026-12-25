@@ -8,11 +8,13 @@ import { actuated, fixed, greenTime, HZ, waitPriority, wave } from './signals.ts
 import type { Controller } from './signals.ts'
 import { TrafficSimulation } from './simulation.ts'
 import type { Settings } from './simulation.ts'
+import type { TrafficPlan } from './traffic.ts'
 
 export const controllers = { fixed, camera: {forSimulation: cameraController}, actuated, wait: waitPriority, wave, custom }
 export type Policy = keyof typeof controllers
 export type Metrics = ReturnType<TrafficSimulation['metrics']>
 export interface Result {
+  traffic?: TrafficPlan
   scenario: ScenarioId
   policy: Policy
   customName: string
@@ -47,15 +49,17 @@ export function advanceTrial(sim: TrafficSimulation, endTick: number, steps: num
   return sim.ticks >= endTick
 }
 
-export function result(sim: TrafficSimulation, policy: Policy, stopped = false, customName = ''): Result {
+export function result(sim: TrafficSimulation, policy: Policy, stopped = false, customName = '', includeTraffic = true): Result {
+  const traffic = includeTraffic && sim.demand.snapshot()
   return { scenario: sim.scenario, policy, customName: policy === 'custom' ? customName : '',
-    settings: {...sim.settings}, metrics: sim.metrics(), stopped }
+    settings: {...sim.settings}, metrics: sim.metrics(), stopped, ...(traffic && {traffic}) }
 }
 
 export function sameDemand(a: Result, b: Result) {
   const inputs = ['model', 'seed', 'density', 'speedLimit', 'sideDemand', 'heavy', 'turns', 'leftTurns', 'variation', 'headway'] as const
   return a.scenario === b.scenario && a.metrics.time === b.metrics.time &&
     a.metrics.offered === b.metrics.offered && a.metrics.demandId === b.metrics.demandId &&
+    JSON.stringify(a.traffic) === JSON.stringify(b.traffic) &&
     inputs.every(key => a.settings[key] === b.settings[key])
 }
 
@@ -105,12 +109,12 @@ export interface CustomPolicy {
 // Yield often enough to let a browser display progress or cancel the experiment.
 // Node clients can consume the same generator synchronously.
 export function* compare(scenario: ScenarioId, settings: Settings, seconds: number, registered?: CustomPolicy,
-    policies = availablePolicies(scenario)) {
+    policies = availablePolicies(scenario), traffic?: TrafficPlan) {
   const end = durationTicks(seconds)
   const results: Result[] = []
   for (const [index, policy] of policies.entries()) {
     const extension = policy === 'custom' ? registered : undefined
-    const sim = new TrafficSimulation(scenario, settings, extension?.fn ?? controllers[policy])
+    const sim = new TrafficSimulation(scenario, settings, extension?.fn ?? controllers[policy], traffic)
     extension?.reset?.()
     // Mesh visibility is costlier than the lane sensors. Keep cancellation
     // responsive on a four-junction corridor while sampling all approaches.
